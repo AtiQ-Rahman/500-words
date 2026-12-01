@@ -137,9 +137,9 @@ const NAV=[['today','Today','<path d="M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3l1.
 ['settings','Settings','<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>']];
 function route(){const h=location.hash.replace(/^#\/?/,'').split('/');return{v:h[0]||'today',p:h[1]||''}}
 function render(){applyTheme();const R=route(),focus=!!(SES||QZ||ST||SPICK);document.body.classList.toggle('focus',focus);
-const cur=R.v=='w'?'words':R.v=='sent'?'quiz':R.v;
+const cur=R.v=='w'?'words':R.v=='sent'?'quiz':R.v=='progress'?'today':R.v;
 $('#nav').innerHTML=`<a class="brand" href="#/" aria-label="Vocab 500: Today"><img src="icon.svg" alt=""><span>Vocab<b>500</b></span></a>`+NAV.map(([k,l,ic])=>`<a href="#/${k=='today'?'':k}" class="ni${cur==k?' on':''}"${cur==k?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span>${l}</span></a>`).join('');
-let h;if(SES)h=vSession();else if(QZ)h=vQuizRun();else if(ST)h=vSentRun();else if(SPICK)h=vSentPick();else h=({today:vToday,learn:vLearn,quiz:vQuiz,diff:vDiff,words:vWords,w:vWord,sent:vSents,settings:vSettings}[R.v]||vToday)(R.p);
+let h;if(wantWelcome()){document.body.classList.add('focus');h=vWelcome()}else if(SES)h=vSession();else if(QZ)h=vQuizRun();else if(ST)h=vSentRun();else if(SPICK)h=vSentPick();else h=({today:vToday,learn:vLearn,quiz:vQuiz,diff:vDiff,words:vWords,w:vWord,sent:vSents,progress:vProgress,settings:vSettings}[R.v]||vToday)(R.p);
 $('#main').innerHTML=h}
 
 // Today: the day's study, the 500-word map
@@ -153,7 +153,9 @@ else{const more=nextNew(5);plan=`<div class="plan done"><div class="pl"><p class
 return `<p class="date">${dt}</p>
 <h1 class="title">Today</h1>
 ${plan}
+${vRemind(started)}
 <div class="facts"><div><b>${bn(started)}</b><span>started</span></div><div><b>${bn(remembered)}</b><span>remembered</span></div><div><b>${bn(st)}</b><span>${st==1?'day':'days'} in a row</span></div></div>
+<p class="plink"><a href="#/progress">See your progress →</a></p>
 <section class="map"><div class="maph"><h2>All 500 words</h2><div class="legend">${LEVEL.map((l,i)=>`<span><i class="lv${i}"></i>${l}</span>`).join('')}</div></div>
 <div class="rows">${Array.from({length:Math.ceil(N/25)},(_,i)=>{const a=i*25+1,z=Math.min(N,a+24);let c='';for(let n=a;n<=z;n++)c+=`<a href="#/w/${n}" class="cell lv${level(n)}${has(n)?'':' nd'}" title="#${n} ${VWL[n-1]}" aria-label="#${n} ${VWL[n-1]}: ${LEVEL[level(n)]}"></a>`;
 return `<div class="row"><span class="rn">${a}</span><div class="cells">${c}</div></div>`}).join('')}</div>
@@ -443,6 +445,7 @@ const o={...S0,...c(b),...c(a)};
 o.w={};new Set([...Object.keys(a.w||{}),...Object.keys(b.w||{})]).forEach(k=>{const x=(a.w||{})[k],y=(b.w||{})[k];
 if(!x||!y){o.w[k]=c(x||y);return}const sx=(x.r||0)+(x.x||0),sy=(y.r||0)+(y.x||0);o.w[k]=c(sx!=sy?(sx>sy?x:y):(x.due>=y.due?x:y))});
 ['log','newOn','extraOn'].forEach(f=>{o[f]={...(b[f]||{})};Object.entries(a[f]||{}).forEach(([k,v])=>{o[f][k]=Math.max(v,o[f][k]||0)})});
+o.qz={...(b.qz||{})};Object.entries(a.qz||{}).forEach(([k,v])=>{const y=o.qz[k]||[0,0];o.qz[k]=[Math.max(v[0],y[0]),Math.max(v[1],y[1])]});
 o.revDone={...(b.revDone||{})};Object.entries(a.revDone||{}).forEach(([k,v])=>{if(!o.revDone[k]||v>o.revDone[k])o.revDone[k]=v});
 const cs=(a.ct||0)>=(b.ct||0)?a:b;o.star=c(cs.star||[]);o.daily=cs.daily||S0.daily;o.ct=Math.max(a.ct||0,b.ct||0);
 o.sentDel=[...new Set([...(b.sentDel||[]),...(a.sentDel||[])])].slice(-400);const del=new Set(o.sentDel),by={};
@@ -452,7 +455,7 @@ o.sent=L.reverse().filter(e=>(cnt[e.n]=(cnt[e.n]||0)+1)<=SENT_W).slice(0,SENT_MA
 o.theme=a.theme;o.at=Math.max(a.at||0,b.at||0);o.rs=Math.max(ra,rb)||undefined;if(!o.rs)delete o.rs;return o}
 const busy=()=>!!(SES||QZ||ST||SPICK);
 const syncHooks={
-user(u){SY.user=u;SY.state=u?'on':'off';try{u?localStorage.setItem(SYKEY,'1'):localStorage.removeItem(SYKEY)}catch(e){}if(u)SY.err='';if(!busy())render()},
+user(u){SY.user=u;if(u)lsSet(WKEY,'1');SY.state=u?'on':'off';try{u?localStorage.setItem(SYKEY,'1'):localStorage.removeItem(SYKEY)}catch(e){}if(u)SY.err='';if(!busy())render()},
 // the online copy changed (or was read first): merge it in; return what to write back, if it differs
 remote(r){const m=r?mergeS(S,r):S;if(canon(m)!=canon(S)){S=m;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(!busy())render()}
 SY.at=Date.now();SY.err='';const out=canon(m);return r&&out==canon(r)?null:out},
@@ -468,6 +471,60 @@ return `<section class="set"><h2>Sync with Google</h2>${u?`<div class="syu">${u.
 ${SY.err?`<p class="aimsg">${esc(SY.err)}</p>`:''}<button class="ghost" data-act="sout">Sign out</button>`
 :`<p>Sign in with your Google (Gmail) account to keep the same progress and saved sentences on your phone and computer. Free. Without signing in, everything stays on this device.</p>
 ${SY.err?`<p class="aimsg">${esc(SY.err)}</p>`:''}<button class="go" data-act="sin"${SY.state=='loading'?' disabled':''}>${SY.state=='loading'?'Connecting…':'Sign in with Google'}</button>`}</section>`}
+
+// ---------- first open: sign in (or carry on without) ----------
+// signing in is the main way, but never required: the app must still open offline, inside Shobdo (embed),
+// and in an iPhone home-screen app, where Google's sign-in window may not open.
+const WKEY='vocab500-welcome',RKEY='vocab500-remind';
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return'1'}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const wantWelcome=()=>!EMBED&&!SY.user&&!lsGet(WKEY)&&!lsGet(SYKEY)&&!busy();
+const preSync=()=>{if(!SY.mod&&!SY.err)setTimeout(syncLoad)};
+function vWelcome(){preSync();const has=Object.keys(S.w).length,ld=SY.state=='loading';
+return `<div class="welcome"><img src="icon.svg" alt="" class="wlogo"><h1 class="title">Vocab 500</h1>
+<p class="lead">500 exam words with Bangla meaning, memory tricks, quizzes and sentence practice.</p>
+<button class="go wide" data-act="sin"${ld?' disabled':''}>${ld?'Connecting…':'Sign in with Google'}</button>
+<p class="wnote">${has?`Keeps the progress on this device (${pl(has,'word')}) safe, and the same on your phone and computer.`:'Your progress and sentences stay safe and are the same on your phone and computer.'} Free.</p>
+${SY.err?`<p class="aimsg">${esc(SY.err)}</p>`:''}
+<button class="linkbtn" data-act="wskip">Continue without signing in</button>
+<p class="wnote sm">Progress then stays only in this browser. You can sign in any time in Settings.</p></div>`}
+// once there is some progress to lose, a reminder on Today (again a week after "Not now")
+function vRemind(started){if(EMBED||SY.user||lsGet(SYKEY)||started<20)return'';const r=lsGet(RKEY);if(r&&dayDiff(r,today())<7)return'';preSync();
+return `<div class="remind"><p><b>Keep your ${pl(started,'word')} safe.</b> Sign in with Google so the progress is not lost if this browser's data is cleared, and to use it on another device.</p>
+${SY.err?`<p class="aimsg">${esc(SY.err)}</p>`:''}<div class="rbtn"><button class="ghost sm" data-act="rlater">Not now</button><button class="go sm" data-act="sin"${SY.state=='loading'?' disabled':''}>Sign in</button></div></div>`}
+
+// ---------- my progress ----------
+// a bar per day; each bar shows its number on hover / focus, and the table under it has every number
+function barChart(rows,label,unit){const mx=Math.max(1,...rows.map(r=>r.v)),last=rows.length-1;
+return `<div class="chart"><p class="cmax">${mx} ${unit}</p><div class="bars" role="img" aria-label="${esc(label)}">${rows.map((r,i)=>`<div class="bc${i<2?' bl':i>last-2?' br':''}" tabindex="0" data-tip="${esc(r.tip)}">${i==last&&r.v?`<em>${r.v}</em>`:''}<span class="bv" style="height:${r.v/mx*100}%"></span></div>`).join('')}</div>
+<div class="bx">${rows.map((r,i)=>`<small>${i%2==last%2?esc(r.k):''}</small>`).join('')}</div>
+<details class="ctab"><summary>Show as a table</summary><table><tbody>${rows.map(r=>`<tr><td>${esc(r.tip.split(':')[0])}</td><td>${r.v}</td></tr>`).join('')}</tbody></table></details></div>`}
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+const dShort=d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+function vProgress(){const t=today(),ns=Object.keys(S.w).map(Number),lv=[0,0,0,0];for(let n=1;n<=N;n++)lv[level(n)]++;
+const started=ns.length,st=streak(),days=Array.from({length:14},(_,i)=>addDays(t,i-13));
+const qz=S.qz||{},q7=days.slice(7).reduce((a,d)=>{const x=qz[d];return x?[a[0]+x[0],a[1]+x[1]]:a},[0,0]);
+const L=S.sent||[],sr=L.filter(e=>e.ok).length,sf=L.filter(toFix).length;
+const nw14=days.reduce((a,d)=>a+((S.newOn||{})[d]||0),0),pace=nw14/14,left=N-started;
+const finish=pace>0&&left>0?addDays(t,Math.ceil(left/pace)):'';
+const due=Array.from({length:7},(_,i)=>{const d=addDays(t,i);return{d,v:ns.filter(n=>i?S.w[n].due==d:S.w[n].due<=d).length}});
+const hard=ns.filter(n=>(S.w[n].x||0)>0).sort((a,b)=>S.w[b].x-S.w[a].x||a-b).slice(0,8);
+const miss={};L.filter(e=>!e.ok).forEach(e=>miss[e.n]=(miss[e.n]||0)+1);const missN=Object.keys(miss).map(Number).sort((a,b)=>miss[b]-miss[a]||a-b).slice(0,6);
+const tile=(v,l,s)=>`<div class="tile"><b>${v}</b><span>${l}</span>${s?`<small>${s}</small>`:''}</div>`;
+return `<a class="backlink" href="#/">← Today</a><h1 class="title">My progress</h1>
+<div class="tiles">${tile(`${started}<i>/${N}</i>`,'words started',finish?`all 500 by ${dShort(finish)} at this pace`:left?'':'every word started')}
+${tile(lv[2]+lv[3],'remembered',`${lv[3]} mastered`)}${tile(st,st==1?'day in a row':'days in a row')}
+${tile(q7[1]?pct(q7[0],q7[1])+'%':'–','quiz answers right',q7[1]?`last 7 days, ${q7[0]} of ${q7[1]}`:'no quiz in the last 7 days')}
+${tile(L.length?pct(sr,L.length)+'%':'–','sentences right',L.length?`<a href="#/sent">${sf} to fix</a>`:'none written yet')}</div>
+<section class="dsec"><h2>Cards studied, last 14 days</h2>${barChart(days.map(d=>{const v=(S.log||{})[d]||0,nv=(S.newOn||{})[d]||0;return{k:d==t?'Today':dShort(d).split(' ')[0],v,tip:`${d==t?'Today':dShort(d)}: ${v} cards${nv?`, ${nv} new`:''}`}}),'Cards studied each day','cards')}
+<p class="cnote">${nw14?`${nw14} new words in these 14 days, about ${pace.toFixed(1)} a day.`:'No new words in these 14 days.'}</p></section>
+<section class="dsec"><h2>Where the 500 words are</h2><div class="seg" role="img" aria-label="${LEVEL.map((l,i)=>`${l}: ${lv[i]}`).join(', ')}">${lv.map((c,i)=>c?`<span class="lv${i}" style="flex:${c}" title="${LEVEL[i]}: ${c}"></span>`:'').join('')}</div>
+<div class="legend dl">${LEVEL.map((l,i)=>`<span><i class="lv${i}"></i>${l} <b>${lv[i]}</b></span>`).join('')}</div></section>
+<section class="dsec"><h2>Reviews coming up</h2>${barChart(due.map((x,i)=>({k:i==0?'Today':i==1?'Tmrw':dShort(x.d).split(' ')[0],v:x.v,tip:`${i==0?'Today (and overdue)':i==1?'Tomorrow':dShort(x.d)}: ${x.v} words`})),'Words due for review each day','words')}</section>
+<section class="dsec"><h2>Weeks</h2><div class="wks">${Array.from({length:WEEKS()},(_,i)=>{const w=i+1,[a,z]=weekRange(w),tot=z-a+1;let s=0,r=0;for(let n=a;n<=z;n++){const l=level(n);if(l)s++;if(l>=2)r++}
+return `<a class="wk" href="#/learn" title="Week ${w}: ${s} of ${tot} started, ${r} remembered"><span>Week ${w}</span><span class="wkb"><i class="lv1" style="width:${pct(s,tot)}%"></i><i class="lv2" style="width:${pct(r,tot)}%"></i></span><small>${r}/${tot}</small></a>`}).join('')}</div>
+<p class="cnote">Light bar: started · green: remembered (the number).</p></section>
+${hard.length?`<section class="dsec"><h2>Words you forget most</h2><div class="chips">${hard.map(n=>`<a class="wchip lv${level(n)}" href="#/w/${n}">${esc(VWL[n-1])} <small>×${S.w[n].x}</small></a>`).join('')}</div></section>`:''}
+${missN.length?`<section class="dsec"><h2>Sentence mistakes by word</h2><div class="chips">${missN.map(n=>`<a class="wchip" href="#/w/${n}">${esc(VWL[n-1])} <small>×${miss[n]}</small></a>`).join('')}</div><p class="cnote"><a href="#/sent">See all your sentences</a></p></section>`:''}`}
 
 // ---------- quiz ----------
 // kinds: wb word → Bangla · bw Bangla → word · ew English meaning → word · fb fill the blank · cf close words
@@ -549,7 +606,8 @@ case'qcl':QO.close=!QO.close;break;
 case'qfm':QO.fam=!QO.fam;break;
 case'quiz':{let ns=rangeNums('quiz').filter(has);if(QO.weak){ns=ns.filter(n=>level(n)==1);if(!ns.length){toast('No words in this part are still being learnt');return}}startQuiz(makeQuiz(ns,QO.count,QO.close,QO.fam),{ns,count:QO.count,close:QO.close,fam:QO.fam});break}
 case'gquiz':startQuiz(shuffle(WD_CONF[A.g].q.map((_,i)=>cfItem(A.g,i))),{g:A.g});break;
-case'pick':{if(z.pick!=null)return;z.pick=+A.i;const it=z.items[z.i],ok=it.opts[z.pick]==it.ans;if(ok)z.right++;else z.wrong.push(it.n);if(it.n)quizMark(it.n,ok);break}
+case'pick':{if(z.pick!=null)return;z.pick=+A.i;const it=z.items[z.i],ok=it.opts[z.pick]==it.ans;if(ok)z.right++;else z.wrong.push(it.n);
+const qz=S.qz||(S.qz={}),q=qz[today()]||(qz[today()]=[0,0]);q[1]++;if(ok)q[0]++;if(it.n)quizMark(it.n,ok);else save();break}
 case'next':z.i++;z.pick=null;scrollTo(0,0);break;
 case'qquit':if(z.i>0&&z.i<z.items.length&&!confirm('Stop the quiz?'))return;QZ=null;break;
 case'qdone':QZ=null;break;
@@ -560,6 +618,8 @@ case'scheck':checkSent();return;
 case'sai':aiSent();return;
 case'sgot':{const e=(S.sent||[]).find(x=>x.id==A.id);if(e){e.got=1;save()}break}
 case'sdel':{if(!confirm('Delete this sentence?'))return;S.sent=(S.sent||[]).filter(x=>x.id!=A.id);S.sentDel=[...(S.sentDel||[]),A.id].slice(-400);save();break}
+case'wskip':lsSet(WKEY,'1');break;
+case'rlater':lsSet(RKEY,today());break;
 case'sin':SY.err='';if(SY.m)SY.m.signIn();else syncLoad().then(m=>m&&m.signIn());break;
 case'sout':if(!confirm('Sign out? Your progress stays on this device; it just stops syncing.'))return;SY.mod&&SY.mod.then(m=>m&&m.signOut());try{localStorage.removeItem(SYKEY)}catch(e){}return;
 case'sredo':{const L=(S.sent||[]).filter(toFix);startSent([...new Set(L.map(e=>e.n))]);break}
