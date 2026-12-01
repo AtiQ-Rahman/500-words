@@ -235,3 +235,15 @@ textarea#stext[readonly]{opacity:.75}
 .aiq{margin:8px 0 0!important;color:var(--ink2);font-size:13px;line-height:1.5}
 .ainote{margin:10px 2px 0!important;color:var(--ink2);font-size:14px;line-height:1.55}
 .aih{margin:16px 0 4px;font-size:15px}
+/* saved sentences */
+.sents{display:grid;gap:12px;margin-top:14px}
+.se{border:1px solid var(--line);border-left:4px solid var(--good);border-radius:14px;padding:12px 16px;background:var(--paper)}
+.se.bad{border-left-color:var(--again)}.se.got{border-left-color:var(--ink2)}
+.se p{margin:4px 0 0}.se .mine{font-size:17px}.se .better{margin-top:6px}.se .gl{margin:6px 0 0}
+.seh{font-size:14px;color:var(--ink2)}.seh .y{color:var(--good);font-weight:600}.seh .n{color:var(--again);font-weight:600}.seh a{color:inherit;font-weight:600}
+.seb{display:flex;gap:8px;justify-content:flex-end;margin-top:8px!important}
+.slast{margin-top:12px;border:1px dashed var(--line);border-radius:12px;padding:10px 14px;font-size:15px;color:var(--ink2)}.slast p{margin:2px 0 0}.slast .qk{margin:0;font-size:13px}
+.wsents{margin-top:20px}
+a.chip{text-decoration:none}.chip small{opacity:.7;margin-left:2px}
+/* Google sign-in */
+.syu{display:flex;align-items:center;gap:12px;margin:8px 0}.syu img{width:40px;height:40px;border-radius:50%}.syu p{margin:0!important;line-height:1.35}.syu small{color:var(--ink2)}

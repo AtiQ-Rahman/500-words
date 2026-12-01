@@ -37,10 +37,10 @@ const dayRange=d=>{const w=weekOf(d);if(isRev(d))return weekRange(w);const a=(w-
 // w[n] = {b: box 1-5, due: date, r: right, x: wrong, at: first seen}
 // box: 1-2 learning, 3-4 remembered, 5 firmly known. INT = days until the next review for each box
 const KEY='vocab500',INT={1:1,2:3,3:7,4:16,5:35};
-const S0={v:1,w:{},star:[],daily:5,log:{},newOn:{},extraOn:{},revDone:{},theme:'system'};
+const S0={v:1,w:{},star:[],daily:5,log:{},newOn:{},extraOn:{},revDone:{},theme:'system',sent:[]};
 let S=load();
 function load(){try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&o.v==1)return{...S0,...o}}catch(e){}return JSON.parse(JSON.stringify(S0))}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){S.at=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}syncPush()}
 const rec=n=>S.w[n]||null;
 const level=n=>{const r=rec(n);if(!r)return 0;return r.b>=5?3:r.b>=3?2:1};   // 0 new · 1 learning · 2 remembered · 3 firmly known
 const LEVEL=['New','Learning','Remembered','Mastered'];
@@ -137,9 +137,9 @@ const NAV=[['today','Today','<path d="M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3l1.
 ['settings','Settings','<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>']];
 function route(){const h=location.hash.replace(/^#\/?/,'').split('/');return{v:h[0]||'today',p:h[1]||''}}
 function render(){applyTheme();const R=route(),focus=!!(SES||QZ||ST||SPICK);document.body.classList.toggle('focus',focus);
-const cur=R.v=='w'?'words':R.v;
+const cur=R.v=='w'?'words':R.v=='sent'?'quiz':R.v;
 $('#nav').innerHTML=`<a class="brand" href="#/" aria-label="Vocab 500: Today"><img src="icon.svg" alt=""><span>Vocab<b>500</b></span></a>`+NAV.map(([k,l,ic])=>`<a href="#/${k=='today'?'':k}" class="ni${cur==k?' on':''}"${cur==k?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span>${l}</span></a>`).join('');
-let h;if(SES)h=vSession();else if(QZ)h=vQuizRun();else if(ST)h=vSentRun();else if(SPICK)h=vSentPick();else h=({today:vToday,learn:vLearn,quiz:vQuiz,diff:vDiff,words:vWords,w:vWord,settings:vSettings}[R.v]||vToday)(R.p);
+let h;if(SES)h=vSession();else if(QZ)h=vQuizRun();else if(ST)h=vSentRun();else if(SPICK)h=vSentPick();else h=({today:vToday,learn:vLearn,quiz:vQuiz,diff:vDiff,words:vWords,w:vWord,sent:vSents,settings:vSettings}[R.v]||vToday)(R.p);
 $('#main').innerHTML=h}
 
 // Today: the day's study, the 500-word map
@@ -176,7 +176,8 @@ ${rangePicker('quiz')}
 <label class="tick"><input type="checkbox" data-act="qfm"${QO.fam?' checked':''}> Include word-family questions <small>(noun? adjective? …)</small></label></div>
 <div class="startbar"><p>From ${pl(ns.length,'word')}</p><button class="go" data-act="quiz"${ns.length?'':' disabled'}>Start quiz</button></div>
 <div class="sentbox"><h2 class="sub">Write sentences <small>(বাক্য গঠন)</small></h2><p class="lead">Make your own sentence with each word. The grammar is checked for free online (LanguageTool); then compare the meaning with the book's example, or ask Google${hasAI()?' or Chrome’s built-in AI':''}.</p>
-<div class="startbar"><p>${pl(Math.min(QO.count,ns.length),'word')} from this part</p><button class="go" data-act="sent"${ns.length?'':' disabled'}>Start writing</button></div></div>`}
+<div class="startbar"><p>${pl(Math.min(QO.count,ns.length),'word')} from this part</p><button class="go" data-act="sent"${ns.length?'':' disabled'}>Start writing</button></div>
+${(S.sent||[]).length?`<p class="lead"><a href="#/sent">My sentences</a>: ${pl(S.sent.length,'saved sentence')}${S.sent.filter(toFix).length?`, ${S.sent.filter(toFix).length} to fix`:''}</p>`:''}</div>`}
 
 // Close words
 function vDiff(g){if(g&&WD_CONF[g])return `<a class="backlink" href="#/diff">← All close words</a><h1 class="title">${esc(WD_CONF[g].t)}</h1>${groupHtml(g,'')}<div class="startbar"><p>${pl(WD_CONF[g].q.length,'question')}</p><button class="go" data-act="gquiz" data-g="${g}">Quiz these</button></div>`;
@@ -199,7 +200,8 @@ return hd+`<a class="li${d?'':' nd'}" href="#/w/${n}"><span class="num">${bn(n)}
 function vWord(p){const n=Math.min(N,Math.max(1,toInt(p)||1)),r=rec(n);
 return `<div class="wnav"><a class="backlink" href="#/words">← Word list</a><span><a class="ghost sm" href="#/w/${n>1?n-1:N}" aria-label="Previous word">‹</a><a class="ghost sm" href="#/w/${n<N?n+1:1}" aria-label="Next word">›</a></span></div>
 <article class="card open">${cardHead(n,true)}${backHtml(n)}
-${has(n)?`<div class="state"><span>${LEVEL[level(n)]}${r?`, next review ${r.due<=today()?'today':dayDiff(today(),r.due)==1?'tomorrow':'in '+dayDiff(today(),r.due)+' days'}`:''}</span><span>${r?'':`<button class="ghost sm" data-act="add" data-n="${n}">Add to today</button>`}<button class="ghost sm" data-act="known" data-n="${n}">I know this</button></span></div>`:''}</article>`}
+${has(n)?`<div class="state"><span>${LEVEL[level(n)]}${r?`, next review ${r.due<=today()?'today':dayDiff(today(),r.due)==1?'tomorrow':'in '+dayDiff(today(),r.due)+' days'}`:''}</span><span>${r?'':`<button class="ghost sm" data-act="add" data-n="${n}">Add to today</button>`}<button class="ghost sm" data-act="known" data-n="${n}">I know this</button></span></div>`:''}</article>
+${sentOf(n).length?`<section class="wsents"><h2 class="sub">Your sentences</h2><div class="sents">${sentOf(n).map(e=>sentHtml(e)).join('')}</div></section>`:''}`}
 
 // the backup line in Settings: on/off when both keys are there, otherwise how to add the second key
 function vBackup(){const m=AI.prov,b=aiAlt(m);if(!aiOn())return'';
@@ -208,6 +210,7 @@ return `<h3 class="aih">Backup</h3><p class="aimsg">When ${AINAME[m]} is busy or
 <div class="days">${[[1,'On'],[0,'Off']].map(([v,l])=>`<button class="chip${(AIS.backup!==false)==!!v?' on':''}" data-act="aiback" data-v="${v}">${l}</button>`).join('')}</div>`}
 function vSettings(){const th=[['system','Same as device'],['light','Light'],['dark','Dark']];
 return `<h1 class="title">Settings</h1>
+${vSync()}
 <section class="set"><h2>New words a day</h2><p>Each day brings this many new words: with 10, Day 1 is #1–10. Days 1–6 of a week are new words, Day 7 revises the whole week. More new words also means more reviews.</p><div class="days">${[5,10,15,20].map(c=>`<button class="chip${S.daily==c?' on':''}" data-act="daily" data-c="${c}">${c}</button>`).join('')}</div></section>
 <section class="set"><h2>Theme</h2><div class="days">${th.map(([v,l])=>`<button class="chip${S.theme==v?' on':''}" data-act="theme" data-v="${v}">${l}</button>`).join('')}</div></section>
 <section class="set"><h2>AI check for your sentences</h2><p>With a free API key the sentence test also checks the meaning and whether it sounds natural. Google AI Studio (aistudio.google.com) and GroqCloud (console.groq.com) give keys free, no card. Each key is saved in this browser only (not in the progress file), so you paste it once. The one you choose here is the main AI; with keys for both, the other one is the backup.</p>
@@ -384,14 +387,87 @@ ${two&&a.v!=b.v?`<p class="ainote">The two AIs do not agree. Compare with the bo
 ${a.better||sb?`<div class="aisug">${sug(a,two?AINAME[a.by]+': ':'')}${sb}</div>`:''}`+out}}
 return `<div class="sbar"><button class="x" data-act="squit" aria-label="Stop">✕</button><div class="prog"><span style="width:${Math.round(z.i/T*100)}%"></span></div><span class="cnt">${z.i+1}/${T}</span></div>
 <article class="card q"><p class="qk">Make a sentence with this word (বাক্য গঠন করো)</p><p class="qw">${esc(w)} ${sayBtn(w)}</p>
-<textarea id="stext" rows="3" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="sentences" placeholder="Write your sentence here…"${r?' readonly':''}>${esc(z.text)}</textarea>${out}</article>
+<textarea id="stext" rows="3" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="sentences" placeholder="Write your sentence here…"${r?' readonly':''}>${esc(z.text)}</textarea>${r?'':sentLast(n)}${out}</article>
 <div class="actions">${!r?`<button class="go wide" data-act="scheck"${t?'':' disabled'}>Check</button><p class="keys">Key: Ctrl+Enter</p>`:
 `<div class="endbtns"><button class="ghost" data-act="sedit">Change it</button>${r.aj&&r.aj.v=='wrong'?`<button class="ghost" data-act="smark" data-ok="1">It's right</button><button class="go danger" data-act="smark" data-ok="0">It was wrong</button>`:`<button class="ghost danger" data-act="smark" data-ok="0">It was wrong</button><button class="go" data-act="smark" data-ok="1">It's right</button>`}</div>`}</div>`}
 function vSentEnd(){const z=ST,T=z.ns.length,wn=[...new Set(z.bad)];
 return `<div class="end"><p class="score"><b>${bn(z.ok)}</b>/${bn(T)}</p><h1 class="title">${z.ok==T?'All correct':'Good practice'}</h1>
 <p class="lead">${wn.length?`The ${pl(wn.length,'word')} you got wrong come back in today's review.`:'Every sentence was right.'}</p>
 ${wn.length?`<div class="list">${wn.map(n=>`<a class="li" href="#/w/${n}"><span class="num">${bn(n)}</span><b>${esc(VWL[n-1])}</b><span class="m">${esc(D(n).bn)}</span></a>`).join('')}</div>`:''}
+<p class="lead"><a href="#/sent/${wn.length?'fix':'all'}">See all your saved sentences</a></p>
 <div class="endbtns"><button class="ghost" data-act="sdone">Done</button><button class="go" data-act="sagain">More words</button></div></div>`}
+
+// ---------- saved sentences ----------
+// every sentence marked right or wrong is kept (in the progress, so it moves with the file): the text, the grammar
+// points, the AI's feedback and its corrected version. At most 5 a word and 600 in all; the oldest go first.
+const SENT_W=5,SENT_MAX=600;
+function sentSave(n,ok){const t=ST.text.trim();if(!t)return;const r=ST.res||{},a=r.aj,g=Array.isArray(r.grammar)?r.grammar:[];
+const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),n,t,d:today(),ok:ok?1:0};
+if(a){e.v=a.v;if(a.fb)e.fb=a.fb;if(a.better&&a.better.trim()!=t)e.fix=a.better;e.by=a.by}
+if(g.length)e.g=g.map(m=>m.msg+(m.fix.length?' → '+m.fix.join(' / '):''));
+const L=S.sent||(S.sent=[]);L.push(e);const mine=L.filter(x=>x.n==n);
+if(mine.length>SENT_W)mine.slice(0,mine.length-SENT_W).forEach(x=>L.splice(L.indexOf(x),1));
+if(L.length>SENT_MAX)L.splice(0,L.length-SENT_MAX);save()}
+const sentOf=n=>(S.sent||[]).filter(e=>e.n==n).reverse();
+const toFix=e=>!e.ok&&!e.got;
+const sdate=d=>{const k=dayDiff(d,today());return k==0?'today':k==1?'yesterday':new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
+// one saved sentence; word: show which word it was for (in the full list)
+function sentHtml(e,word){const w=VWL[e.n-1];
+return `<div class="se ${e.ok?'ok':toFix(e)?'bad':'got'}"><p class="seh"><span class="${e.ok?'y':e.got?'':'n'}">${e.ok?'✓ Right':e.got?'✓ Learnt (was wrong)':'✗ Wrong'}</span>${word?` · <a href="#/w/${e.n}">${esc(w)}</a>`:''} · ${sdate(e.d)}</p>
+<p class="mine">${mark(e.t,w)}</p>${e.g?`<ul class="gl">${e.g.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${e.fb?`<p class="tip">${esc(e.fb)}</p>`:''}
+${e.fix?`<p class="better">→ ${mark(e.fix,w)}</p>`:''}<p class="seb">${toFix(e)?`<button class="ghost sm" data-act="sgot" data-id="${e.id}">Got it</button>`:''}<button class="ghost sm" data-act="sdel" data-id="${e.id}" aria-label="Delete this sentence">Delete</button></p></div>`}
+// the last sentence for this word, shown in the test before writing a new one
+function sentLast(n){const e=sentOf(n)[0];if(!e)return'';const w=VWL[e.n-1];
+return `<div class="slast"><p class="qk">Last time (${sdate(e.d)}): ${e.ok?'right':'wrong'}</p><p>${mark(e.t,w)}</p>${e.fix?`<p class="better">→ ${mark(e.fix,w)}</p>`:''}</div>`}
+const SVF={fix:'To fix',right:'Right',all:'All'};
+function vSents(p){const f=SVF[p]?p:'fix',L=(S.sent||[]).slice().reverse(),cnt={fix:L.filter(toFix).length,right:L.filter(e=>e.ok).length,all:L.length};
+const ls=L.filter(e=>f=='all'||(f=='fix'?toFix(e):e.ok)),fixNs=[...new Set(L.filter(toFix).map(e=>e.n))];
+return `<a class="backlink" href="#/quiz">← Quiz</a><h1 class="title">My sentences</h1>
+<p class="lead">Every sentence you marked right or wrong in “Write sentences”, newest first, with what was wrong and the corrected version. Tap “Got it” when you have learnt a mistake.</p>
+<div class="days filt">${Object.entries(SVF).map(([k,l])=>`<a class="chip${f==k?' on':''}" href="#/sent/${k}">${l} <small>${cnt[k]}</small></a>`).join('')}</div>
+${f=='fix'&&fixNs.length?`<div class="startbar"><p>${pl(fixNs.length,'word')} to fix</p><button class="go" data-act="sredo">Write these again</button></div>`:''}
+<div class="sents">${ls.length?ls.map(e=>sentHtml(e,1)).join(''):`<p class="empty">${f=='fix'?'No mistakes to fix.':'No sentences yet.'} Sentences are saved when you mark them right or wrong in “Write sentences”.</p>`}</div>`}
+
+// ---------- sign in with Google: the same progress on every device ----------
+// sync.js (Firebase) is loaded only when used. Two progresses are merged, never just overwritten:
+// a word keeps the record with more answers; daily counts keep the larger number; sentences are joined
+// (a deleted one stays deleted); stars and words-a-day follow whichever was changed last. The theme stays
+// per device. "Erase progress" and "Load from file" stamp S.rs, so they win over what was there before them.
+const SYKEY='vocab500-sync',SY={mod:null,user:null,state:'',err:'',at:0,t:0};
+const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v=='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
+const sentDate=e=>e.id||'';
+function mergeS(a,b){const c=o=>JSON.parse(JSON.stringify(o));
+const ra=a.rs||0,rb=b.rs||0;
+if(ra!=rb){const nw=ra>rb?a:b,old=ra>rb?b:a;if((old.at||0)<Math.max(ra,rb))return{...c(nw),theme:a.theme}}
+const o={...S0,...c(b),...c(a)};
+o.w={};new Set([...Object.keys(a.w||{}),...Object.keys(b.w||{})]).forEach(k=>{const x=(a.w||{})[k],y=(b.w||{})[k];
+if(!x||!y){o.w[k]=c(x||y);return}const sx=(x.r||0)+(x.x||0),sy=(y.r||0)+(y.x||0);o.w[k]=c(sx!=sy?(sx>sy?x:y):(x.due>=y.due?x:y))});
+['log','newOn','extraOn'].forEach(f=>{o[f]={...(b[f]||{})};Object.entries(a[f]||{}).forEach(([k,v])=>{o[f][k]=Math.max(v,o[f][k]||0)})});
+o.revDone={...(b.revDone||{})};Object.entries(a.revDone||{}).forEach(([k,v])=>{if(!o.revDone[k]||v>o.revDone[k])o.revDone[k]=v});
+const cs=(a.ct||0)>=(b.ct||0)?a:b;o.star=c(cs.star||[]);o.daily=cs.daily||S0.daily;o.ct=Math.max(a.ct||0,b.ct||0);
+o.sentDel=[...new Set([...(b.sentDel||[]),...(a.sentDel||[])])].slice(-400);const del=new Set(o.sentDel),by={};
+[...(b.sent||[]),...(a.sent||[])].forEach(e=>{if(del.has(e.id))return;const p=by[e.id];by[e.id]=p?{...p,...e,got:p.got||e.got?1:undefined}:c(e)});
+const L=Object.values(by).sort((x,y)=>sentDate(x)<sentDate(y)?-1:1),cnt={};
+o.sent=L.reverse().filter(e=>(cnt[e.n]=(cnt[e.n]||0)+1)<=SENT_W).slice(0,SENT_MAX).reverse();
+o.theme=a.theme;o.at=Math.max(a.at||0,b.at||0);o.rs=Math.max(ra,rb)||undefined;if(!o.rs)delete o.rs;return o}
+const busy=()=>!!(SES||QZ||ST||SPICK);
+const syncHooks={
+user(u){SY.user=u;SY.state=u?'on':'off';try{u?localStorage.setItem(SYKEY,'1'):localStorage.removeItem(SYKEY)}catch(e){}if(u)SY.err='';if(!busy())render()},
+// the online copy changed (or was read first): merge it in; return what to write back, if it differs
+remote(r){const m=r?mergeS(S,r):S;if(canon(m)!=canon(S)){S=m;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(!busy())render()}
+SY.at=Date.now();SY.err='';const out=canon(m);return r&&out==canon(r)?null:out},
+saved(){SY.at=Date.now();SY.err='';if(location.hash.startsWith('#/settings')&&!busy())render()},
+error(m){SY.err=m;if(!busy())render()}};
+function syncLoad(){if(!SY.mod){SY.state='loading';SY.mod=import('./sync.js').then(m=>{SY.m=m;m.start(syncHooks);return m}).catch(()=>{SY.mod=null;SY.state='off';SY.err='Could not reach Google; check the internet. Progress is kept on this device.';render();return null})}return SY.mod}
+// after each save, send the progress a moment later (several quick saves become one write)
+function syncPush(){if(!SY.user)return;clearTimeout(SY.t);SY.t=setTimeout(()=>{SY.mod&&SY.mod.then(m=>m&&m.push(canon(S)))},1500)}
+const syncTime=t=>t?new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
+function vSync(){const u=SY.user;if(!u&&!SY.mod&&!SY.err)setTimeout(syncLoad);
+return `<section class="set"><h2>Sync with Google</h2>${u?`<div class="syu">${u.photo?`<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">`:''}<p><b>${esc(u.name||u.email)}</b>${u.name?`<br><small>${esc(u.email)}</small>`:''}</p></div>
+<p>Your progress and saved sentences sync by themselves to every device where you sign in with this account.${SY.at?` Last synced at ${syncTime(SY.at)}.`:''}</p>
+${SY.err?`<p class="aimsg">${esc(SY.err)}</p>`:''}<button class="ghost" data-act="sout">Sign out</button>`
+:`<p>Sign in with your Google (Gmail) account to keep the same progress and saved sentences on your phone and computer. Free. Without signing in, everything stays on this device.</p>
+${SY.err?`<p class="aimsg">${esc(SY.err)}</p>`:''}<button class="go" data-act="sin"${SY.state=='loading'?' disabled':''}>${SY.state=='loading'?'Connecting…':'Sign in with Google'}</button>`}</section>`}
 
 // ---------- quiz ----------
 // kinds: wb word → Bangla · bw Bangla → word · ew English meaning → word · fb fill the blank · cf close words
@@ -455,7 +531,7 @@ function act(el){const A=el.dataset,s=SES,z=QZ;
 switch(A.act){
 case'say':say(A.w);return;
 case'find':find(A.w);return;
-case'star':{const n=+A.n,i=S.star.indexOf(n);i>=0?S.star.splice(i,1):S.star.push(n);save();break}
+case'star':{const n=+A.n,i=S.star.indexOf(n);i>=0?S.star.splice(i,1):S.star.push(n);S.ct=Date.now();save();break}
 case'rb':{const w=+A.b;setRange(A.k,w,A.k=='quiz'?revDay(w):(w-1)*7+1);RG[A.k].custom=false;break}
 case'rd':setRange(A.k,RG[A.k].w,+A.d);RG[A.k].custom=false;break;
 case'rc':readNums(A.k);break;
@@ -482,11 +558,16 @@ case'sgo':SPICK=false;startSent(rangeNums('quiz'));break;
 case'sback':SPICK=false;break;
 case'scheck':checkSent();return;
 case'sai':aiSent();return;
+case'sgot':{const e=(S.sent||[]).find(x=>x.id==A.id);if(e){e.got=1;save()}break}
+case'sdel':{if(!confirm('Delete this sentence?'))return;S.sent=(S.sent||[]).filter(x=>x.id!=A.id);S.sentDel=[...(S.sentDel||[]),A.id].slice(-400);save();break}
+case'sin':SY.err='';if(SY.m)SY.m.signIn();else syncLoad().then(m=>m&&m.signIn());break;
+case'sout':if(!confirm('Sign out? Your progress stays on this device; it just stops syncing.'))return;SY.mod&&SY.mod.then(m=>m&&m.signOut());try{localStorage.removeItem(SYKEY)}catch(e){}return;
+case'sredo':{const L=(S.sent||[]).filter(toFix);startSent([...new Set(L.map(e=>e.n))]);break}
 case'sai2':aiSent2();return;
 // Google reads only about 32 words of a search, so the ask stays short and the student's sentence comes last
 case'sgoogle':{const w=VWL[ST.ns[ST.i]-1];find(w,`Is "${w}" used correctly here? Fix the grammar but keep the word "${w}" in the corrected sentence: "${ST.text.trim()}"`);return}
 case'sedit':ST.res=null;break;
-case'smark':{const n=ST.ns[ST.i],ok=A.ok=='1';if(ok)ST.ok++;else ST.bad.push(n);quizMark(n,ok);ST.i++;ST.text='';ST.res=null;scrollTo(0,0);break}
+case'smark':{const n=ST.ns[ST.i],ok=A.ok=='1';sentSave(n,ok);if(ok)ST.ok++;else ST.bad.push(n);quizMark(n,ok);ST.i++;ST.text='';ST.res=null;scrollTo(0,0);break}
 case'squit':if(ST.i>0&&ST.i<ST.ns.length&&!confirm('Stop writing?'))return;ST=null;break;
 case'sdone':ST=null;break;
 case'sagain':startSent(ST.from);break;
@@ -495,7 +576,7 @@ case'qagain':{const a=z.again||{};startQuiz(a.g?shuffle(WD_CONF[a.g].q.map((_,i)
 case'ixf':IX.f=A.v;break;
 case'add':{const n=+A.n;S.w[n]={b:1,due:today(),r:0,x:0,at:today()};save();toast('Added to today');break}
 case'known':{const n=+A.n,o=rec(n)||{r:0,x:0,at:today()};S.w[n]={...o,b:4,due:addDays(today(),INT[4])};save();toast(`OK, it will come back once in ${INT[4]} days`);break}
-case'daily':S.daily=+A.c;save();resetRanges();break;
+case'daily':S.daily=+A.c;S.ct=Date.now();save();resetRanges();break;
 case'theme':S.theme=A.v;save();break;
 case'aiback':AIS.backup=A.v=='1';saveAI();break;
 case'aiprov':if(AI.prov!=A.v){AI.prov=A.v;AIM.list=null;AIM.msg='';saveAI()}break;
@@ -503,8 +584,8 @@ case'aimodels':{const k=($('#aikey')||{}).value||'';AI.key=k.trim();saveAI();if(
 aiModels().then(l=>{AIM.list=l;if(!l.includes(AI.model))AI.model=aiPick(l);saveAI();AIM.msg=l.length?'Saved. Choose a model if you like, then Test it.':'No usable models for this key'}).catch(e=>{AIM.list=null;AIM.msg=e.message||'Could not load models'}).then(render);return}
 case'aitest':AIM.msg='Testing…';render();aiAsk(sentPrompt('abate',D(2),'The storm abated after midnight.')).then(x=>{const a=aiParse(x);AIM.msg=`Works. (${AI.model} said: ${a.v})`}).catch(e=>{AIM.msg=e instanceof SyntaxError?'It answered, but not in the expected form; try another model':e.message||'Failed'}).then(render);return
 case'export':{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download=`vocab500-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return}
-case'import':{const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=()=>{const x=f.files[0];if(!x)return;x.text().then(t=>{try{const o=JSON.parse(t);if(o.v!=1||!o.w)throw 0;if(!confirm('Replace your current progress with the one in this file?'))return;S={...S0,...o};save();resetRanges();render();toast('Progress loaded')}catch(e){toast('This is not a Vocab 500 progress file')}})};f.click();return}
-case'reset':if(!confirm('Erase the record of every word you have studied?'))return;S={...JSON.parse(JSON.stringify(S0)),theme:S.theme};save();resetRanges();toast('Progress erased');break;
+case'import':{const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=()=>{const x=f.files[0];if(!x)return;x.text().then(t=>{try{const o=JSON.parse(t);if(o.v!=1||!o.w)throw 0;if(!confirm('Replace your current progress with the one in this file?'))return;S={...S0,...o,theme:S.theme,rs:Date.now()};save();resetRanges();render();toast('Progress loaded')}catch(e){toast('This is not a Vocab 500 progress file')}})};f.click();return}
+case'reset':if(!confirm('Erase the record of every word you have studied?'))return;S={...JSON.parse(JSON.stringify(S0)),theme:S.theme,rs:Date.now()};save();resetRanges();toast('Progress erased');break;
 default:return}
 render()}
 function applyTheme(){const t=S.theme=='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):S.theme;document.documentElement.dataset.theme=t}
@@ -532,3 +613,4 @@ if(location.hash=='#/start'){history.replaceState(null,'','#/');if(dueList().len
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 resetRanges();
 render();
+try{if(localStorage.getItem(SYKEY))syncLoad()}catch(e){}
