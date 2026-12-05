@@ -262,7 +262,7 @@ const AINAME={gemini:'Google Gemini',groq:'Groq',local:'Local AI'},PROVS=['gemin
 const aiReady=p=>!!(p&&AIS.models[p]&&(p=='local'||AIS.keys[p]));
 const aiOn=()=>aiReady(AI.prov);
 const OLLDEF='http://localhost:11434',OLL=()=>(AIS.keys.local||OLLDEF).trim().replace(/\/+$/,'');
-const ollNo=()=>aiErr(`Could not reach Ollama at ${OLL()}. Is it running? The browser must also let this site reach this computer: in Brave, the lock icon by the address → Site settings → Localhost access → Allow (in Chrome: Local network access). See the README.`,1);
+const ollNo=()=>aiErr(`Could not reach Ollama at ${OLL()}. Is it running? The browser must also let this site reach this computer: click the icon left of the address (or in the app window's title bar) → Site settings → “Apps on device” (in some versions “Local network access” or “Localhost access”) → Allow, then reload. See the README.`,1);
 const GEM='https://generativelanguage.googleapis.com/v1beta/',GROQ='https://api.groq.com/openai/v1/';
 async function aiModels(){if(AI.prov=='local'){let r;try{r=await fetch(OLL()+'/api/tags')}catch(e){throw ollNo()}
 if(!r.ok)throw new Error('Ollama answered with error '+r.status);const j=await r.json();
