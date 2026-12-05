@@ -1,6 +1,6 @@
 // Offline copy of the app when it is opened from a web address (phone home-screen app).
 // Change V whenever the app files change, so phones pick up the new version.
-const V='vocab500-36',FILES=['./','index.html','style.css','app.js','data/words.js','data/audio.js','icon.svg','icon-192.png','icon-256.png','icon-512.png','manifest.webmanifest','sync.js'];
+const V='vocab500-37',FILES=['./','index.html','style.css','app.js','data/words.js','data/audio.js','icon.svg','icon-192.png','icon-256.png','icon-512.png','manifest.webmanifest','sync.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!=V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 
@@ -28,4 +28,7 @@ async function sound(req){
 self.addEventListener('fetch',e=>{if(e.request.method!='GET')return;
 const u=new URL(e.request.url);
 if(u.origin==location.origin&&u.pathname.endsWith('.mp3')){e.respondWith(sound(e.request));return}
-e.respondWith(fetch(e.request).then(r=>{if(r.status==200&&u.origin==location.origin){const c=r.clone();caches.open(V).then(x=>x.put(e.request,c))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true})))});
+// the app's own files: always ask the server whether they changed (a quick 304 when not), so a new version shows on the
+// next open instead of up to 10 minutes later from the browser's HTTP cache
+const own=u.origin==location.origin;
+e.respondWith(fetch(own?new Request(e.request,{cache:'no-cache'}):e.request).then(r=>{if(r.status==200&&u.origin==location.origin){const c=r.clone();caches.open(V).then(x=>x.put(e.request,c))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true})))});
