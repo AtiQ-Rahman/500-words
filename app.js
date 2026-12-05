@@ -232,7 +232,7 @@ ${vSync()}
 <section class="set"><h2>AI check for your sentences</h2><p>With a free API key the sentence test also checks the meaning and whether it sounds natural. Google AI Studio (aistudio.google.com), GroqCloud (console.groq.com) and OpenRouter (openrouter.ai, many free models with one key, 50 checks a day) give keys free, no card. Each key is saved in this browser only (not in the progress file), so you paste it once. Local AI runs a free model on this computer with Ollama: no key and no limits, but slower, and only on a computer that has it. The one you choose here is the main AI; another one that is set up is the backup.</p>
 <div class="days">${[['','Off'],['gemini','Google Gemini'],['groq','Groq'],['or','OpenRouter'],['local','Local AI (Ollama)']].map(([v,l])=>`<button class="chip${(AI.prov||'')==v?' on':''}" data-act="aiprov" data-v="${v}">${l}</button>`).join('')}</div>
 ${AI.prov?`${aiKeyBox(AI.prov,AI.key||'','Save &amp; load models')}${AI.prov=='local'&&!AI.model?`<p class="aimsg">${msgH(aiHelp('local'))}</p>`:''}
-${AIM.list?`<label class="aimodel">Model <select id="aimodel">${AIM.list.map(m=>`<option${m==AI.model?' selected':''}>${esc(m)}</option>`).join('')}</select></label>`:AI.model?`<p class="aimodel">Model: <b>${esc(AI.model)}</b></p>`:''}
+${AIM.list?`<div class="aimodel"><div class="plabel">Model <small>(tap one)</small></div><div class="mlist">${AIM.list.map(m=>`<button class="chip${m==AI.model?' on':''}" data-act="aimodel" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div></div>`:AI.model?`<p class="aimodel">Model: <b>${esc(AI.model)}</b> <button class="linkbtn" data-act="aimodels">change</button></p>`:''}
 ${aiQ(AI.prov,aiBack())}${AIM.msg?`<p class="aimsg">${msgH(AIM.msg)}</p>`:''}${aiOn()?`<button class="ghost sm" data-act="aitest">Test it</button>`:''}${vBackup()}`:''}</section>
 <section class="set"><h2>Move your progress to another device</h2><p>Progress is kept in this browser. Save it to a file and open that file on the other device.</p><div class="days"><button class="ghost" data-act="export">Save to file</button><button class="ghost" data-act="import">Load from file</button></div></section>
 <section class="set"><h2>Start over</h2><p>This erases the record of every word you have studied.</p><button class="ghost danger" data-act="reset">Erase progress</button></section>`}
@@ -698,6 +698,7 @@ case'add':{const n=+A.n;S.w[n]={b:1,due:today(),r:0,x:0,at:today()};save();toast
 case'known':{const n=+A.n,o=rec(n)||{r:0,x:0,at:today()};S.w[n]={...o,b:4,due:addDays(today(),INT[4])};save();toast(`OK, it will come back once in ${INT[4]} days`);break}
 case'daily':S.daily=+A.c;S.ct=Date.now();save();resetRanges();break;
 case'theme':S.theme=A.v;save();break;
+case'aimodel':AI.model=A.v;saveAI();AIM.msg='Model changed. Test it?';break;
 case'aiback':AIS.backup=A.v=='1';saveAI();break;
 case'aiprov':if(AI.prov!=A.v){AI.prov=A.v;AIM.list=null;AIM.msg='';saveAI()}break;
 case'aimodels':{const k=($('#aikey')||{}).value||'';AI.key=k.trim();saveAI();if(!AI.key&&AI.prov!='local'){AIM.msg='Paste the key first';break}AIM.msg='Loading models…';render();

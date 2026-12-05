@@ -280,3 +280,5 @@ a.chip{text-decoration:none}.chip small{opacity:.7;margin-left:2px}
 .await .wk{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:600}
 .await .ww{margin:0;font-size:20px}.await .wpos{font-size:13px;color:var(--mute);font-style:italic}
 .await .wbn{margin:2px 0 0;font-size:16px}.await .hook{margin-top:10px}.await .ex{margin:8px 0 0}
+.mlist{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.mlist .chip{font-size:13px;padding:5px 10px}
+.aimodel .linkbtn{margin:0 0 0 6px}
