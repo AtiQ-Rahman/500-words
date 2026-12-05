@@ -345,12 +345,15 @@ const j=await r.json();u.n++;u.tok+=(j.prompt_eval_count||0)+(j.eval_count||0);s
 try{r=p=='gemini'?await fetch(GEM+'models/'+encodeURIComponent(M)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':K},
 body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:.2}})})
 :await fetch((p=='or'?ORT:GROQ)+'chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+K},
-body:JSON.stringify({model:M,temperature:.2,response_format:{type:'json_object'},messages:[{role:'user',content:prompt}]})})}
+body:JSON.stringify({...(p=='or'&&M!='openrouter/free'?{models:[M,'openrouter/free']}:{model:M}),temperature:.2,response_format:{type:'json_object'},messages:[{role:'user',content:prompt}]})})}
 catch(e){throw aiErr(`Could not reach ${AINAME[p]}; check the internet.`,1)}
 if(!r.ok)throw await aiFail(r,p);const j=await r.json();u.n++;u.out=0;
 if(p=='gemini'){u.tok+=j.usageMetadata?.totalTokenCount||0;saveAI();return((j.candidates||[])[0]?.content?.parts||[]).filter(x=>!x.thought).map(x=>x.text||'').join('')}
-if(p=='or'){if(j.error)throw aiErr(`OpenRouter (${M}): ${j.error.message||'error'}`,1);u.tok+=j.usage?.total_tokens||0;saveAI();return j.choices?.[0]?.message?.content||''}
+if(p=='or'){if(j.error)throw aiErr(`OpenRouter (${M}): ${j.error.message||'error'}`,1);VIA.or=j.model||'';u.tok+=j.usage?.total_tokens||0;saveAI();return j.choices?.[0]?.message?.content||''}
 groqHead(r);u.tok+=j.usage?.total_tokens||0;saveAI();return j.choices[0].message.content}
+// OpenRouter: when the chosen free model is busy it answers with another free one (its "models" fallback list);
+// VIA says which model really answered, so the result can say so
+const VIA={};
 // each AI's usual time for a check (a running average), for the countdown while it checks
 const aiAvg=p=>(AIS.avg||{})[p]||(p=='local'?25000:6000);
 async function aiCall(prompt,p){const t0=Date.now(),x=await aiCall0(prompt,p),a=AIS.avg||(AIS.avg={}),d=Date.now()-t0;a[p]=a[p]?Math.round(a[p]*.7+d*.3):d;saveAI();return x}
@@ -386,7 +389,8 @@ const aiErrTxt=e=>e instanceof SyntaxError?'The AI gave an answer the app could 
 const aiErrOf=(p,e)=>{const t=aiErrTxt(e);return t.includes(AINAME[p])||t.includes(mOf(p))?t:`${AINAME[p]}: ${t}`};
 // small models sometimes "correct" a sentence by dropping the word itself: a rewrite or example without the word is thrown away
 const aiJudge=async(z,p)=>{const n=z.ns[z.i],a=aiParse(await aiAsk(sentPrompt(VWL[n-1],D(n),z.text.trim(),p=='local'),p));
-if(a.better&&!usesWord(n,a.better)){a.lost=a.better;a.better=''}a.ex=a.ex.filter(x=>usesWord(n,x));return{...a,by:p}};
+if(a.better&&!usesWord(n,a.better)){a.lost=a.better;a.better=''}a.ex=a.ex.filter(x=>usesWord(n,x));
+const via=p=='or'&&VIA.or&&VIA.or!=mOf(p)&&!VIA.or.startsWith(mOf(p).replace(/:free$/,''))?VIA.or:'';return{...a,by:p,via}};
 // the chosen AI checks; if it fails (busy, out of its limit, offline, a broken answer) the app says so and the learner
 // picks another AI with the named buttons; it never switches by itself
 async function aiSent(){const z=ST,n=z.ns[z.i],d=D(n),w=VWL[n-1];if(!z.res)return;Object.assign(z.res,{ai:'…',aj:null,note:'',busy:AI.prov});if(!z.res.ops)z.res.ops=[];render();
@@ -455,7 +459,7 @@ const aiNow=`${r.ai&&r.ai!='…'?`<p class="ai">${msgH(r.ai)}</p>${r.ai!='…'&&
 <div class="aibar">${aiBtns(r)}<button class="ghost sm" data-act="sgoogle">Ask Google</button></div>`;
 if(r.aj){const all=[r.aj,...(r.ops||[]).filter(o=>o.a).map(o=>o.a)],a=r.aj,two=all.length>1;
 const box=(a,lab)=>`<div class="why aiv ${a.v=='correct'?'ok':'bad'}"><p class="verdict"${a.v=='minor'?' style="color:var(--hard)"':''}>${lab}: ${a.v=='correct'?'✓ Correct and natural':a.v=='minor'?'Almost: small problems':'✗ Not correct'}</p>
-${a.flags.length?`<p class="flags">${a.flags.map(([l,ok])=>`<span class="${ok?'y':'n'}">${ok?'✓':'✗'} ${l}</span>`).join('')}</p>`:''}<p class="tip">${esc(a.fb)}</p></div>`;
+${a.flags.length?`<p class="flags">${a.flags.map(([l,ok])=>`<span class="${ok?'y':'n'}">${ok?'✓':'✗'} ${l}</span>`).join('')}</p>`:''}<p class="tip">${esc(a.fb)}</p>${a.via?`<p class="aiq">${esc(mOf(a.by))} was busy, so OpenRouter answered with ${esc(a.via)} (also free).</p>`:''}</div>`;
 const sug=(a,lab)=>a.lost&&!a.better?`<p class="qk">${lab}The AI's rewrite left out “${esc(w)}”, so it is not shown: “${esc(a.lost)}”. Try “Ask AI again” or another AI.</p>`:a.better?`<p class="qk">${lab}${a.better.trim()==t?'Your sentence is already good':a.v=='correct'?'Your sentence, a little more polished':'Your sentence, corrected'}</p><p class="better">${mark(a.better,w)}</p>`:'';
 const seenB=new Set(),sugs=all.filter(x=>x.lost&&!x.better||x.better&&!seenB.has(x.better.trim())&&seenB.add(x.better.trim())).map(x=>sug(x,two?AINAME[x.by]+': ':'')).join('');
 const wset=x=>new Set(x.toLowerCase().match(/[a-z']+/g)||[]),near=(a,b)=>{const A=wset(a),B=wset(b),c=[...A].filter(x=>B.has(x)).length;return c/Math.max(1,Math.min(A.size,B.size))>.7};
