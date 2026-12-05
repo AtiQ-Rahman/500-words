@@ -276,3 +276,7 @@ a.chip{text-decoration:none}.chip small{opacity:.7;margin-left:2px}
 .wkb{position:relative;height:10px;border-radius:5px;background:var(--lv0);overflow:hidden}.wkb i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}.wkb i.lv1{opacity:.55}
 .wk small{text-align:right;color:var(--ink2)}
 .wchip small{color:var(--ink2);margin-left:2px}
+.await{margin-top:12px;padding:12px 14px;border:1px dashed var(--line,#ccc);border-radius:10px}
+.await .wk{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:600}
+.await .ww{margin:0;font-size:20px}.await .wpos{font-size:13px;color:var(--mute);font-style:italic}
+.await .wbn{margin:2px 0 0;font-size:16px}.await .hook{margin-top:10px}.await .ex{margin:8px 0 0}

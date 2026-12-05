@@ -373,6 +373,20 @@ if(ST===z&&z.res){if(a){z.res.ai='';z.res.aj=a;z.res.note=note}else z.res.ai=msg
 try{if(await LanguageModel.availability()=='unavailable')throw 0;const m=await LanguageModel.create();
 const a=await m.prompt(`A student learning English vocabulary wrote this sentence to practise the word "${w}" (${d.pos}: ${d.en}).\nSentence: "${z.text.trim()}"\nIs "${w}" used with the right meaning, and is the sentence grammatical? Answer in at most 3 short lines: first "Correct" or "Not correct", then why, then a corrected sentence if needed.`);
 if(ST===z)z.res.ai=a.trim()}catch(e){if(ST===z)z.res.ai='Chrome\'s built-in AI is not ready on this device.'}render()}
+// sentences that use a word, all from the book (no AI): its example, the close-word groups' examples,
+// the fill-in sentence with the word put in, and the learner's own sentences marked right
+const wordSents=n=>{const d=D(n),w=VWL[n-1],out=[d.ex,...bookEx(n)];if(d.fb&&/_{2,}/.test(d.fb))out.push(d.fb.replace(/_{2,}/,w));
+sentOf(n).forEach(e=>{if(e.ok)out.push(e.fix||e.t)});return[...new Set(out.map(x=>x.trim()))]};
+// while an AI checks (Local AI takes ~20 s): a word to revise with at least 3 sentences, changing every 15 seconds, with the seconds waited.
+// The word stays the same across re-renders (the grammar result arrives meanwhile); a 1-second ticker updates only this box.
+const WAIT={t0:0,n:0,at:0};
+const waitPick=()=>{const cur=ST&&ST.ns[ST.i],ok=x=>has(x)&&x!=cur&&wordSents(x).length>=3,seen=Object.keys(S.w).map(Number).filter(ok),all=seen.length>=5?seen:Array.from({length:N},(_,i)=>i+1).filter(ok);return all[Math.floor(Math.random()*all.length)]};
+const waitIn=()=>{const n=WAIT.n,d=D(n),w=VWL[n-1];return `<p class="wk">While the AI checks, revise a word · <span id="aisec">${Math.round((Date.now()-WAIT.t0)/1000)}</span> s</p>
+<p class="ww"><b>${esc(w)}</b> <span class="wpos">${esc(d.pos)}</span></p><p class="wbn">${esc(d.bn)}</p>
+<div class="hook"><span class="hk">Memory trick</span><p>${esc(d.mn)}</p></div>${wordSents(n).slice(0,4).map(x=>`<p class="ex">${mark(x,w)}</p>`).join('')}`};
+function waitBox(){if(!WAIT.t0){WAIT.t0=WAIT.at=Date.now();WAIT.n=waitPick()}return WAIT.n?`<div class="await" id="aiwait">${waitIn()}</div>`:''}
+setInterval(()=>{const e=document.getElementById('aiwait');if(!e){WAIT.t0=0;return}
+if(Date.now()-WAIT.at>15000){WAIT.n=waitPick()||WAIT.n;WAIT.at=Date.now();e.innerHTML=waitIn()}else{const c=document.getElementById('aisec');if(c)c.textContent=Math.round((Date.now()-WAIT.t0)/1000)}},1000);
 // a second opinion: the other service checks the same sentence, and both answers show side by side
 async function aiSent2(){const z=ST,r=z.res;if(!r||!r.aj)return;const p=aiAlt(r.aj.by);if(!aiReady(p))return;r.ai2='…';render();
 try{const a=await aiJudge(z,p);if(ST===z&&z.res===r){r.aj2=a;r.ai2=''}}catch(e){if(ST===z&&z.res===r)r.ai2=aiErrOf(p,e)}render()}
@@ -398,7 +412,7 @@ ${g=='wait'?'<p class="tip">Checking grammar…</p>':g=='off'?'<p class="tip">Gr
 <div class="model"><p class="qk">Examples from the book: does your sentence use it like these?</p><p><b>${esc(w)}</b>: ${esc(d.bn)}</p><p class="ex">${mark(d.ex,w)}</p><p class="tip">${esc(d.exb)}</p>
 ${bookEx(n).map(x=>`<p class="ex more">${mark(x,w)}</p>`).join('')}
 <div class="aibar"><button class="ghost sm" data-act="sgoogle">Ask Google</button>${aiOn()?`<button class="ghost sm" data-act="sai">${r.aj?'Ask AI again':'Ask AI'}</button>${r.aj&&!r.aj2&&r.ai2!='…'&&aiReady(aiAlt(r.aj.by))?`<button class="ghost sm" data-act="sai2">Ask ${AINAME[aiAlt(r.aj.by)]} too</button>`:''}`:hasAI()?`<button class="ghost sm" data-act="sai">Ask Chrome AI</button>`:`<a class="ghost sm" href="#/settings">Set up AI check</a>`}</div>
-${r.ai?`<p class="ai">${r.ai=='…'?'AI is checking…':msgH(r.ai)}</p>${r.ai!='…'&&!r.aj?aiQ(AI.prov,aiBack()):''}`:''}${r.ai2?`<p class="ai">${r.ai2=='…'?`${AINAME[aiAlt(r.aj.by)]} is checking…`:esc(r.ai2)}</p>`:''}</div>`;
+${r.ai?`<p class="ai">${r.ai=='…'?'AI is checking…':msgH(r.ai)}</p>${r.ai!='…'&&!r.aj?aiQ(AI.prov,aiBack()):''}`:''}${r.ai2?`<p class="ai">${r.ai2=='…'?`${AINAME[aiAlt(r.aj.by)]} is checking…`:esc(r.ai2)}</p>`:''}${r.ai=='…'||r.ai2=='…'?waitBox():''}</div>`;
 if(r.aj){const a=r.aj,b=r.aj2,two=!!b;
 const box=(a,lab)=>`<div class="why aiv ${a.v=='correct'?'ok':'bad'}"><p class="verdict"${a.v=='minor'?' style="color:var(--hard)"':''}>${lab}: ${a.v=='correct'?'✓ Correct and natural':a.v=='minor'?'Almost: small problems':'✗ Not correct'}</p>
 ${a.flags.length?`<p class="flags">${a.flags.map(([l,ok])=>`<span class="${ok?'y':'n'}">${ok?'✓':'✗'} ${l}</span>`).join('')}</p>`:''}<p class="tip">${esc(a.fb)}</p></div>`;
