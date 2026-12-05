@@ -292,3 +292,4 @@ a.chip{text-decoration:none}.chip small{opacity:.7;margin-left:2px}
 @keyframes wfill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .aiex{margin-top:12px;padding:10px 14px;border-left:4px solid var(--pri);background:var(--pri-soft);border-radius:0 10px 10px 0}.aiex .qk{margin:0 0 4px}.aiex .ex{margin:6px 0 0}
 @media (prefers-reduced-motion:reduce){.wbar span,.wring.over .rf{animation:none}.wring .rf{transition:none}}
+.aibar .asked{border-color:var(--pri);color:var(--pri)}

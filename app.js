@@ -369,7 +369,7 @@ Judge it. Reply with JSON only, in this shape:
  "uses_word":true|false, "meaning_ok":true|false, "grammar_ok":true|false, "natural":true|false,
  "feedback":"${en?'1-2 short sentences in simple English':'2-3 short sentences in simple Bangla (Bengali script; English words may stay in English)'}: what is right or wrong with the use of the word, the grammar and how natural it sounds",
  "better":"the student's sentence rewritten: corrected if it has mistakes, otherwise a more polished, exam-level version of the same idea (it MUST still contain the word ${w} or a form of it; never replace ${w} with another word)",
- "examples":["2 or 3 new, short, exam-level English sentences that use ${w} (or a form of it) in the same meaning and in a similar pattern to the student's sentence"]}
+ "examples":["3 English sentences that stay close to the student's sentence: the same structure and the same kind of situation, with only one or two details changed (who, what, where), each using ${w} (or a form of it) in the same meaning. For example, if a student practising 'frugal' wrote 'My father is frugal with money.', good ones are 'My mother is frugal with electricity.' and 'Our teacher is frugal with paper.'"]}
 "correct" = the word is used in the right meaning and the sentence is grammatical and natural; "minor" = right meaning but small grammar or style problems; "wrong" = the word is missing or used in a wrong meaning, or the sentence makes no sense.`;
 function aiParse(s){const m=String(s).match(/\{[\s\S]*\}/);const o=JSON.parse(m?m[0]:s);return{v:['correct','minor','wrong'].includes(o.verdict)?o.verdict:'minor',fb:String(o.feedback||''),better:String(o.better||''),ex:(Array.isArray(o.examples)?o.examples:[]).filter(x=>typeof x=='string'&&x.trim()).map(x=>x.trim()).slice(0,3),
 flags:[['uses_word','word used'],['meaning_ok','meaning'],['grammar_ok','grammar'],['natural','natural']].filter(([k])=>typeof o[k]=='boolean').map(([k,l])=>[l,o[k]])}}
@@ -392,7 +392,7 @@ const aiErrOf=(p,e)=>{const t=aiErrTxt(e);return t.includes(AINAME[p])||t.includ
 const aiJudge=async(z,p)=>{const n=z.ns[z.i],a=aiParse(await aiAsk(sentPrompt(VWL[n-1],D(n),z.text.trim(),p=='local'),p));
 if(a.better&&!usesWord(n,a.better)){a.lost=a.better;a.better=''}a.ex=a.ex.filter(x=>usesWord(n,x));return{...a,by:p}};
 // the main AI checks; if it is busy, out of its limit or offline (or answers in a broken form), the backup checks instead
-async function aiSent(){const z=ST,n=z.ns[z.i],d=D(n),w=VWL[n-1];if(!z.res)return;Object.assign(z.res,{ai:'…',aj:null,ops:[],note:'',busy:AI.prov});render();
+async function aiSent(){const z=ST,n=z.ns[z.i],d=D(n),w=VWL[n-1];if(!z.res)return;Object.assign(z.res,{ai:'…',aj:null,note:'',busy:AI.prov});if(!z.res.ops)z.res.ops=[];render();
 if(aiOn()){const m=AI.prov,b=aiBack();let a=null,msg='',note='';
 try{a=await aiJudge(z,m)}catch(e){msg=aiErrOf(m,e);if(b&&(e.swap||e instanceof SyntaxError)){if(ST===z&&z.res){z.res.ai=`${msg} Asking ${AINAME[b]} instead…`;z.res.busy=b;render()}
 try{a=await aiJudge(z,b);note=`${msg} So ${AINAME[b]} checked it instead.`}catch(e2){msg+=' '+aiErrOf(b,e2)}}}
@@ -420,11 +420,20 @@ setInterval(()=>{const e=document.getElementById('aiwait');if(!e){WAIT.t0=0;WAIT
 if(g){g.classList.toggle('over',q.over);g.querySelector('.rf').setAttribute('stroke-dashoffset',(100-q.f*100).toFixed(1));g.querySelector('b').textContent=q.s}
 const l=document.getElementById('ailft');if(l)l.textContent=q.txt;
 if(Date.now()-WAIT.at>15000){WAIT.n=waitPick()||WAIT.n;WAIT.at=Date.now();const w=document.getElementById('aiword');if(w)w.innerHTML=waitIn()}},1000);
-// second opinions: any other AI that is set up checks the same sentence (or all of them at once); the answers show one under another
-const aiOthers=r=>r&&r.aj?PROVS.filter(q=>q!=r.aj.by&&aiReady(q)&&!r.ops.some(o=>o.p==q)):[];
-async function aiSent2(p){const z=ST,r=z.res;if(!r||!r.aj)return;if(p=='all'){aiOthers(r).forEach(q=>aiSent2(q));return}
-if(!aiReady(p)||r.ops.some(o=>o.p==p))return;const o={p,st:'…'};r.ops.push(o);render();
+// any AI by name: the first answer is the main one (asking that AI again replaces it); the others are second opinions
+// that show under it. "Ask all" asks every AI that has not answered yet.
+const aiDone=(r,q)=>!!(r.aj&&r.aj.by==q||(r.ops||[]).some(o=>o.p==q&&o.a)),aiBusy=(r,q)=>!!(r.ai=='…'&&r.busy==q||(r.ops||[]).some(o=>o.p==q&&o.st));
+const aiOthers=r=>r?PROVS.filter(q=>aiReady(q)&&!aiDone(r,q)&&!aiBusy(r,q)):[];
+async function aiSent2(p){const z=ST,r=z.res;if(!r)return;if(!r.ops)r.ops=[];if(p=='all'){aiOthers(r).forEach(q=>aiSent2(q));return}
+if(!aiReady(p)||aiBusy(r,p))return;
+if(!r.aj||r.aj.by==p){if(p==AI.prov&&aiOn())return aiSent();Object.assign(r,{ai:'…',busy:p,aj:null,note:''});render();
+try{const a=await aiJudge(z,p);if(ST===z&&z.res===r){r.aj=a;r.ai=''}}catch(e){if(ST===z&&z.res===r)r.ai=aiErrOf(p,e)}render();return}
+r.ops=r.ops.filter(o=>o.p!=p);const o={p,st:'…'};r.ops.push(o);render();
 try{o.a=await aiJudge(z,p)}catch(e){o.err=aiErrOf(p,e)}o.st='';if(ST===z&&z.res===r)render()}
+const aiBtns=r=>{const ready=PROVS.filter(aiReady),left=aiOthers(r).length;
+if(!ready.length)return hasAI()?`<button class="ghost sm" data-act="sai">Ask Chrome AI</button>`:`<a class="ghost sm" href="#/settings">Set up AI check</a>`;
+return ready.map(q=>{const b=aiBusy(r,q),d=aiDone(r,q);return `<button class="ghost sm${d?' asked':''}" data-act="sai2" data-p="${q}"${b?' disabled':''}>${b?`${esc(AINAME[q])} is checking…`:d?`Ask ${esc(AINAME[q])} again`:`Ask ${esc(AINAME[q])}`}</button>`}).join('')
++(left>1?`<button class="ghost sm" data-act="sai2" data-p="all">Ask all ${left}</button>`:'')};
 // the word's other examples in its close-word groups (no repeats of the main one)
 const bookEx=n=>{const w=VWL[n-1],seen=new Set([D(n).ex.trim()]),out=[];groupsOf(n).forEach(g=>WD_CONF[g].w.forEach(x=>{if(x.w==w&&!seen.has(x.ex.trim())){seen.add(x.ex.trim());out.push(x.ex)}}));return out};
 function hlText(t,ms){let out='',at=0;[...ms].sort((a,b)=>a.o-b.o).forEach(m=>{if(m.o<at)return;out+=esc(t.slice(at,m.o))+`<span class="gerr">${esc(t.slice(m.o,m.o+m.l))||'&nbsp;'}</span>`;at=m.o+m.l});return out+esc(t.slice(at))}
@@ -446,7 +455,7 @@ ${g=='wait'?'<p class="tip">Checking grammar…</p>':g=='off'?'<p class="tip">Gr
 `<p class="verdict">${pl(g.length,'grammar point')}</p><p class="mine">${hlText(t,g)}</p><ul class="gl">${g.map(m=>`<li>${esc(m.msg)}${m.fix.length?` → <b>${m.fix.map(esc).join(' / ')}</b>`:''}</li>`).join('')}</ul>`}</div>
 <div class="model"><p class="qk">Examples from the book: does your sentence use it like these?</p><p><b>${esc(w)}</b>: ${esc(d.bn)}</p><p class="ex">${mark(d.ex,w)}</p><p class="tip">${esc(d.exb)}</p>
 ${bookEx(n).map(x=>`<p class="ex more">${mark(x,w)}</p>`).join('')}
-<div class="aibar"><button class="ghost sm" data-act="sgoogle">Ask Google</button>${aiOn()?`<button class="ghost sm" data-act="sai">${r.aj?'Ask AI again':'Ask AI'}</button>${aiOthers(r).map(q=>`<button class="ghost sm" data-act="sai2" data-p="${q}">Ask ${AINAME[q]} too</button>`).join('')}${aiOthers(r).length>1?`<button class="ghost sm" data-act="sai2" data-p="all">Ask all ${aiOthers(r).length}</button>`:''}`:hasAI()?`<button class="ghost sm" data-act="sai">Ask Chrome AI</button>`:`<a class="ghost sm" href="#/settings">Set up AI check</a>`}</div>
+<div class="aibar"><button class="ghost sm" data-act="sgoogle">Ask Google</button>${aiBtns(r)}</div>
 ${r.ai&&r.ai!='…'?`<p class="ai">${msgH(r.ai)}</p>${r.ai!='…'&&!r.aj?aiQ(AI.prov,aiBack()):''}`:''}${(r.ops||[]).filter(o=>o.err).map(o=>`<p class="ai">${msgH(o.err)}</p>`).join('')}${r.ai=='…'?waitBox(r.busy):(r.ops||[]).some(o=>o.st)?waitBox((r.ops.find(o=>o.st)||{}).p):''}</div>`;
 if(r.aj){const all=[r.aj,...(r.ops||[]).filter(o=>o.a).map(o=>o.a)],a=r.aj,two=all.length>1;
 const box=(a,lab)=>`<div class="why aiv ${a.v=='correct'?'ok':'bad'}"><p class="verdict"${a.v=='minor'?' style="color:var(--hard)"':''}>${lab}: ${a.v=='correct'?'✓ Correct and natural':a.v=='minor'?'Almost: small problems':'✗ Not correct'}</p>
