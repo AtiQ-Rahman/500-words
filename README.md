@@ -28,7 +28,8 @@ and its close words (abate / allay / alleviate / mitigate …) side by side with
   printf '[Service]\nEnvironment="OLLAMA_ORIGINS=https://atiq-rahman.github.io"\n' | sudo tee /etc/systemd/system/ollama.service.d/origins.conf
   sudo systemctl daemon-reload && sudo systemctl restart ollama
   ```
-  Then Settings → AI check → Local AI (Ollama) → Connect. The browser may ask once to allow access to local devices.
+  Then Settings → AI check → Local AI (Ollama) → Connect. The browser must let the site reach this computer: Brave blocks it until you allow it (lock icon → Site settings →
+  *Localhost access* → Allow, or brave://settings/content/localhostAccess); Chrome asks once (*Local network access*).
 - **Close words:** the close-word groups. **Word list:** all 500, search by word, number or Bangla meaning.
 - **Google** on a card searches "*word* Bangla meaning with mnemonic" in a small window beside the app.
 
