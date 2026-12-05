@@ -365,9 +365,9 @@ Judge it. Reply with JSON only, in this shape:
  "uses_word":true|false, "meaning_ok":true|false, "grammar_ok":true|false, "natural":true|false,
  "feedback":"${en?'1-2 short sentences in simple English':'2-3 short sentences in simple Bangla (Bengali script; English words may stay in English)'}: what is right or wrong with the use of the word, the grammar and how natural it sounds",
  "better":"the student's sentence rewritten: corrected if it has mistakes, otherwise a more polished, exam-level version of the same idea (it MUST still contain the word ${w} or a form of it; never replace ${w} with another word)",
- "examples":["3 English sentences that stay close to the student's sentence: the same structure and the same kind of situation, with only one or two details changed (who, what, where), each using ${w} (or a form of it) in the same meaning. For example, if a student practising 'frugal' wrote 'My father is frugal with money.', good ones are 'My mother is frugal with electricity.' and 'Our teacher is frugal with paper.'"]}
+ "examples":["2 English sentences that stay close to the student's sentence: the same structure and the same kind of situation, with only one or two details changed (who, what, where), each using ${w} (or a form of it) in the same meaning. For example, if a student practising 'frugal' wrote 'My father is frugal with money.', good ones are 'My mother is frugal with electricity.' and 'Our teacher is frugal with paper.'"]}
 "correct" = the word is used in the right meaning and the sentence is grammatical and natural; "minor" = right meaning but small grammar or style problems; "wrong" = the word is missing or used in a wrong meaning, or the sentence makes no sense.`;
-function aiParse(s){const m=String(s).match(/\{[\s\S]*\}/);const o=JSON.parse(m?m[0]:s);return{v:['correct','minor','wrong'].includes(o.verdict)?o.verdict:'minor',fb:String(o.feedback||''),better:String(o.better||''),ex:(Array.isArray(o.examples)?o.examples:[]).filter(x=>typeof x=='string'&&x.trim()).map(x=>x.trim()).slice(0,3),
+function aiParse(s){const m=String(s).match(/\{[\s\S]*\}/);const o=JSON.parse(m?m[0]:s);return{v:['correct','minor','wrong'].includes(o.verdict)?o.verdict:'minor',fb:String(o.feedback||''),better:String(o.better||''),ex:(Array.isArray(o.examples)?o.examples:[]).filter(x=>typeof x=='string'&&x.trim()).map(x=>x.trim()).slice(0,2),
 flags:[['uses_word','word used'],['meaning_ok','meaning'],['grammar_ok','grammar'],['natural','natural']].filter(([k])=>typeof o[k]=='boolean').map(([k,l])=>[l,o[k]])}}
 
 // ---------- sentence making ----------
@@ -444,24 +444,25 @@ ${p&&!aiReady(p)?`${aiKeyBox(p,'','Save key')}
 ${p&&aiReady(p)?`${aiQ(p)}<p class="aimsg"><a href="#/settings">Change the ${p=='local'?'model':'key or model'} in Settings</a></p>`:''}</article>
 <div class="actions"><button class="go wide" data-act="sgo"${ok?'':' disabled'}>Start writing</button><p class="keys">Keys: 1–5, Enter</p></div>`}
 function vSentRun(){const z=ST,T=z.ns.length;if(z.i>=T)return vSentEnd();const n=z.ns[z.i],d=D(n),w=VWL[n-1],r=z.res,t=z.text.trim();
-let out='';if(r){const g=r.grammar;
+let out='';if(r){const g=r.grammar;let aiOut='';
 out=`<div class="why ${r.has&&Array.isArray(g)&&!g.length?'ok':Array.isArray(g)&&!g.length&&!r.has?'bad':g=='wait'||g=='off'?'':'bad'}">
 <p class="verdict"${r.has?' style="color:var(--good)"':''}>${r.has?'✓ Uses the word':'✗ The word "'+esc(w)+'" (or a form of it) is not in the sentence'}</p>
 ${g=='wait'?'<p class="tip">Checking grammar…</p>':g=='off'?'<p class="tip">Grammar check needs the internet (or the free limit is reached; wait a minute).</p>':!g.length?'<p class="verdict" style="color:var(--good)">✓ No grammar or spelling mistakes found</p>':
 `<p class="verdict">${pl(g.length,'grammar point')}</p><p class="mine">${hlText(t,g)}</p><ul class="gl">${g.map(m=>`<li>${esc(m.msg)}${m.fix.length?` → <b>${m.fix.map(esc).join(' / ')}</b>`:''}</li>`).join('')}</ul>`}</div>
 <div class="model"><p class="qk">Examples from the book: does your sentence use it like these?</p><p><b>${esc(w)}</b>: ${esc(d.bn)}</p><p class="ex">${mark(d.ex,w)}</p><p class="tip">${esc(d.exb)}</p>
-${bookEx(n).map(x=>`<p class="ex more">${mark(x,w)}</p>`).join('')}
-<div class="aibar"><button class="ghost sm" data-act="sgoogle">Ask Google</button>${aiBtns(r)}</div>
-${r.ai&&r.ai!='…'?`<p class="ai">${msgH(r.ai)}</p>${r.ai!='…'&&!r.aj?aiQ(AI.prov):''}`:''}${(r.ops||[]).filter(o=>o.err).map(o=>`<p class="ai">${msgH(o.err)}</p>`).join('')}${r.ai=='…'?waitBox(r.busy):(r.ops||[]).some(o=>o.st)?waitBox((r.ops.find(o=>o.st)||{}).p):''}</div>`;
+${bookEx(n).map(x=>`<p class="ex more">${mark(x,w)}</p>`).join('')}</div>`;
+const aiNow=`${r.ai&&r.ai!='…'?`<p class="ai">${msgH(r.ai)}</p>${r.ai!='…'&&!r.aj?aiQ(AI.prov):''}`:''}${(r.ops||[]).filter(o=>o.err).map(o=>`<p class="ai">${msgH(o.err)}</p>`).join('')}${r.ai=='…'?waitBox(r.busy):(r.ops||[]).some(o=>o.st)?waitBox((r.ops.find(o=>o.st)||{}).p):''}
+<div class="aibar">${aiBtns(r)}<button class="ghost sm" data-act="sgoogle">Ask Google</button></div>`;
 if(r.aj){const all=[r.aj,...(r.ops||[]).filter(o=>o.a).map(o=>o.a)],a=r.aj,two=all.length>1;
 const box=(a,lab)=>`<div class="why aiv ${a.v=='correct'?'ok':'bad'}"><p class="verdict"${a.v=='minor'?' style="color:var(--hard)"':''}>${lab}: ${a.v=='correct'?'✓ Correct and natural':a.v=='minor'?'Almost: small problems':'✗ Not correct'}</p>
 ${a.flags.length?`<p class="flags">${a.flags.map(([l,ok])=>`<span class="${ok?'y':'n'}">${ok?'✓':'✗'} ${l}</span>`).join('')}</p>`:''}<p class="tip">${esc(a.fb)}</p></div>`;
 const sug=(a,lab)=>a.lost&&!a.better?`<p class="qk">${lab}The AI's rewrite left out “${esc(w)}”, so it is not shown: “${esc(a.lost)}”. Try “Ask AI again” or another AI.</p>`:a.better?`<p class="qk">${lab}${a.better.trim()==t?'Your sentence is already good':a.v=='correct'?'Your sentence, a little more polished':'Your sentence, corrected'}</p><p class="better">${mark(a.better,w)}</p>`:'';
 const seenB=new Set(),sugs=all.filter(x=>x.lost&&!x.better||x.better&&!seenB.has(x.better.trim())&&seenB.add(x.better.trim())).map(x=>sug(x,two?AINAME[x.by]+': ':'')).join('');
-const exs=[...new Set(all.flatMap(x=>x.ex||[]))];
-out=`${r.note?`<p class="ainote">${esc(r.note)}</p>`:''}${all.map((x,i)=>box(x,two?AINAME[x.by]+(i?' (second opinion)':''):'AI')).join('')}
+const exs=[...new Set(all.flatMap(x=>x.ex||[]))].slice(0,2);
+aiOut=`${r.note?`<p class="ainote">${esc(r.note)}</p>`:''}${all.map((x,i)=>box(x,two?AINAME[x.by]+(i?' (second opinion)':''):'AI')).join('')}
 ${two&&new Set(all.map(x=>x.v)).size>1?`<p class="ainote">The AIs do not agree. Compare with the book's examples below and decide.</p>`:''}${aiQ(...all.map(x=>x.by))}
-${sugs?`<div class="aisug">${sugs}</div>`:''}${exs.length?`<div class="aiex"><p class="qk">More sentences like yours (AI)</p>${exs.map(x=>`<p class="ex">${mark(x,w)}</p>`).join('')}</div>`:''}`+out}}
+${sugs?`<div class="aisug">${sugs}</div>`:''}${exs.length?`<div class="aiex"><p class="qk">More sentences like yours (AI)</p>${exs.map(x=>`<p class="ex">${mark(x,w)}</p>`).join('')}</div>`:''}`}
+out=`<div class="aipart">${aiOut}${aiNow}</div>`+out}
 return `<div class="sbar"><button class="x" data-act="squit" aria-label="Stop">✕</button><div class="prog"><span style="width:${Math.round(z.i/T*100)}%"></span></div><span class="cnt">${z.i+1}/${T}</span></div>
 <article class="card q"><p class="qk">Make a sentence with this word (বাক্য গঠন করো)</p><p class="qw">${esc(w)} ${sayBtn(w)}</p>
 <textarea id="stext" rows="3" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="sentences" placeholder="Write your sentence here…"${r?' readonly':''}>${esc(z.text)}</textarea>${r?'':sentLast(n)}${out}</article>
