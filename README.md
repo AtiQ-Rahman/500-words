@@ -18,6 +18,17 @@ and its close words (abate / allay / alleviate / mitigate …) side by side with
   an AI also judges the meaning, grammar and how natural it sounds, in Bangla and rewrites your sentence (corrected, or more polished). The examples shown are always the book's own. The key
   stays in the browser (not in the progress file). Without a key: compare with the book's example, or ask Google /
   Chrome's built-in AI. Then mark it right or wrong.
+  **Local AI (Ollama)** checks with a model on your own computer: no key, no limits, works offline, but slower
+  (on a laptop CPU about 10–30 seconds a sentence) and less sharp than the online ones. Set it up once:
+  ```
+  curl -fsSL https://ollama.com/install.sh | sh     # installs Ollama and starts it as a service
+  ollama pull qwen3:4b                              # about 2.5 GB; gemma3:4b is another good choice
+  # let the online app talk to it (the browser blocks it otherwise):
+  sudo mkdir -p /etc/systemd/system/ollama.service.d
+  printf '[Service]\nEnvironment="OLLAMA_ORIGINS=https://atiq-rahman.github.io"\n' | sudo tee /etc/systemd/system/ollama.service.d/origins.conf
+  sudo systemctl daemon-reload && sudo systemctl restart ollama
+  ```
+  Then Settings → AI check → Local AI (Ollama) → Connect. The browser may ask once to allow access to local devices.
 - **Close words:** the close-word groups. **Word list:** all 500, search by word, number or Bangla meaning.
 - **Google** on a card searches "*word* Bangla meaning with mnemonic" in a small window beside the app.
 
@@ -26,7 +37,9 @@ Keys: Space shows the meaning, 1-4 rate or pick an answer, Enter goes on, Esc st
 
 ## Run
 
-No server and no packages: open `index.html` in a browser. Desktop icon (Linux):
+No server and no packages: open `index.html` in a browser (everything works except Google sign-in, which needs
+the online app at https://atiq-rahman.github.io/500-words/ or `localhost`). Desktop icon (Linux), which opens the
+online app in its own window (offline too after the first visit; `launcher/open.sh --file` opens the local files):
 
 ```bash
 ./launcher/install-desktop.sh

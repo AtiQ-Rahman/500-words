@@ -206,20 +206,23 @@ ${has(n)?`<div class="state"><span>${LEVEL[level(n)]}${r?`, next review ${r.due<
 ${sentOf(n).length?`<section class="wsents"><h2 class="sub">Your sentences</h2><div class="sents">${sentOf(n).map(e=>sentHtml(e)).join('')}</div></section>`:''}`}
 
 // the backup line in Settings: on/off when both keys are there, otherwise how to add the second key
+const aiKeyBox=(p,v,btn)=>p=='local'?`<div class="aiset"><input id="aikey" type="text" autocomplete="off" spellcheck="false" placeholder="${OLLDEF}" value="${esc(AIS.keys.local||OLLDEF)}"><button class="ghost sm" data-act="aimodels">Connect &amp; load models</button></div>`
+:`<div class="aiset"><input id="aikey" type="password" autocomplete="off" placeholder="Paste your ${AINAME[p]} API key" value="${esc(v)}"><button class="ghost sm" data-act="aimodels">${btn}</button></div>`;
+const aiHelp=p=>p=='local'?'Install Ollama on this computer and pull a model (for example: ollama pull qwen3:4b), then Connect. See the README.':p=='gemini'?'Get one free at aistudio.google.com (API keys).':'Get one free at console.groq.com/keys.';
 function vBackup(){const m=AI.prov,b=aiAlt(m);if(!aiOn())return'';
 if(!aiReady(b))return `<p class="aimsg">Tip: add a ${AINAME[b]} key too (tap ${AINAME[b]} above, paste the key, then tap ${AINAME[m]} again). It then steps in when ${AINAME[m]} is busy or out of its free limit, and can give a second opinion on a sentence.</p>`;
-return `<h3 class="aih">Backup</h3><p class="aimsg">When ${AINAME[m]} is busy or out of its free limit, ${AINAME[b]} (${esc(mOf(b))}) checks the sentence instead.</p>
+return `<h3 class="aih">Backup</h3><p class="aimsg">When ${AINAME[m]} ${m=='local'?'is not running or fails':'is busy or out of its free limit'}, ${AINAME[b]} (${esc(mOf(b))}) checks the sentence instead.</p>
 <div class="days">${[[1,'On'],[0,'Off']].map(([v,l])=>`<button class="chip${(AIS.backup!==false)==!!v?' on':''}" data-act="aiback" data-v="${v}">${l}</button>`).join('')}</div>`}
 function vSettings(){const th=[['system','Same as device'],['light','Light'],['dark','Dark']];
 return `<h1 class="title">Settings</h1>
 ${vSync()}
 <section class="set"><h2>New words a day</h2><p>Each day brings this many new words: with 10, Day 1 is #1–10. Days 1–6 of a week are new words, Day 7 revises the whole week. More new words also means more reviews.</p><div class="days">${[5,10,15,20].map(c=>`<button class="chip${S.daily==c?' on':''}" data-act="daily" data-c="${c}">${c}</button>`).join('')}</div></section>
 <section class="set"><h2>Theme</h2><div class="days">${th.map(([v,l])=>`<button class="chip${S.theme==v?' on':''}" data-act="theme" data-v="${v}">${l}</button>`).join('')}</div></section>
-<section class="set"><h2>AI check for your sentences</h2><p>With a free API key the sentence test also checks the meaning and whether it sounds natural. Google AI Studio (aistudio.google.com) and GroqCloud (console.groq.com) give keys free, no card. Each key is saved in this browser only (not in the progress file), so you paste it once. The one you choose here is the main AI; with keys for both, the other one is the backup.</p>
-<div class="days">${[['','Off'],['gemini','Google Gemini'],['groq','Groq']].map(([v,l])=>`<button class="chip${(AI.prov||'')==v?' on':''}" data-act="aiprov" data-v="${v}">${l}</button>`).join('')}</div>
-${AI.prov?`<div class="aiset"><input id="aikey" type="password" autocomplete="off" placeholder="Paste your ${AI.prov=='gemini'?'Gemini':'Groq'} API key" value="${esc(AI.key||'')}"><button class="ghost sm" data-act="aimodels">Save &amp; load models</button></div>
+<section class="set"><h2>AI check for your sentences</h2><p>With a free API key the sentence test also checks the meaning and whether it sounds natural. Google AI Studio (aistudio.google.com) and GroqCloud (console.groq.com) give keys free, no card. Each key is saved in this browser only (not in the progress file), so you paste it once. Local AI runs a free model on this computer with Ollama: no key and no limits, but slower, and only on a computer that has it. The one you choose here is the main AI; another one that is set up is the backup.</p>
+<div class="days">${[['','Off'],['gemini','Google Gemini'],['groq','Groq'],['local','Local AI (Ollama)']].map(([v,l])=>`<button class="chip${(AI.prov||'')==v?' on':''}" data-act="aiprov" data-v="${v}">${l}</button>`).join('')}</div>
+${AI.prov?`${aiKeyBox(AI.prov,AI.key||'','Save &amp; load models')}${AI.prov=='local'&&!AI.model?`<p class="aimsg">${aiHelp('local')}</p>`:''}
 ${AIM.list?`<label class="aimodel">Model <select id="aimodel">${AIM.list.map(m=>`<option${m==AI.model?' selected':''}>${esc(m)}</option>`).join('')}</select></label>`:AI.model?`<p class="aimodel">Model: <b>${esc(AI.model)}</b></p>`:''}
-${aiQ(AI.prov,aiBack())}${AIM.msg?`<p class="aimsg">${esc(AIM.msg)}</p>`:''}${AI.key&&AI.model?`<button class="ghost sm" data-act="aitest">Test it</button>`:''}${vBackup()}`:''}</section>
+${aiQ(AI.prov,aiBack())}${AIM.msg?`<p class="aimsg">${esc(AIM.msg)}</p>`:''}${aiOn()?`<button class="ghost sm" data-act="aitest">Test it</button>`:''}${vBackup()}`:''}</section>
 <section class="set"><h2>Move your progress to another device</h2><p>Progress is kept in this browser. Save it to a file and open that file on the other device.</p><div class="days"><button class="ghost" data-act="export">Save to file</button><button class="ghost" data-act="import">Load from file</button></div></section>
 <section class="set"><h2>Start over</h2><p>This erases the record of every word you have studied.</p><button class="ghost danger" data-act="reset">Erase progress</button></section>`}
 
@@ -254,10 +257,17 @@ const AI={get prov(){return AIS.prov||''},set prov(v){AIS.prov=v},get key(){retu
 get model(){return AIS.models[AIS.prov]||''},set model(v){AIS.models[AIS.prov]=v}};
 const AIM={list:null,msg:''};
 const saveAI=()=>{try{localStorage.setItem(AIKEY,JSON.stringify(AIS))}catch(e){}};
-const AINAME={gemini:'Google Gemini',groq:'Groq'},aiReady=p=>!!(AIS.keys[p]&&AIS.models[p]);
-const aiOn=()=>!!(AI.prov&&AI.key&&AI.model);
+// "local" is Ollama on this computer: no key (its slot holds the address) and no limits, but slower, and only where it runs
+const AINAME={gemini:'Google Gemini',groq:'Groq',local:'Local AI'},PROVS=['gemini','groq','local'];
+const aiReady=p=>!!(p&&AIS.models[p]&&(p=='local'||AIS.keys[p]));
+const aiOn=()=>aiReady(AI.prov);
+const OLLDEF='http://localhost:11434',OLL=()=>(AIS.keys.local||OLLDEF).trim().replace(/\/+$/,'');
+const ollNo=()=>aiErr(`Could not reach Ollama at ${OLL()}. Is it running? It must also allow this page (OLLAMA_ORIGINS); see the README.`,1);
 const GEM='https://generativelanguage.googleapis.com/v1beta/',GROQ='https://api.groq.com/openai/v1/';
-async function aiModels(){const r=AI.prov=='gemini'?await fetch(GEM+'models?pageSize=1000',{headers:{'x-goog-api-key':AI.key}}):await fetch(GROQ+'models',{headers:{Authorization:'Bearer '+AI.key}});
+async function aiModels(){if(AI.prov=='local'){let r;try{r=await fetch(OLL()+'/api/tags')}catch(e){throw ollNo()}
+if(!r.ok)throw new Error('Ollama answered with error '+r.status);const j=await r.json();
+return(j.models||[]).map(m=>m.name).filter(m=>!/embed|minilm|bge-|nomic/i.test(m)).sort()}
+const r=AI.prov=='gemini'?await fetch(GEM+'models?pageSize=1000',{headers:{'x-goog-api-key':AI.key}}):await fetch(GROQ+'models',{headers:{Authorization:'Bearer '+AI.key}});
 if(!r.ok)throw new Error(r.status==400||r.status==401||r.status==403?'The key was not accepted':'Could not reach the service ('+r.status+')');const j=await r.json();
 if(AI.prov=='gemini')return j.models.filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/^models\/gemini/.test(m.name)&&!/(embed|tts|image|audio|live|vision|robotics|computer)/.test(m.name)).map(m=>m.name.slice(7));
 return j.data.filter(m=>m.active!==false&&!/(whisper|tts|guard|playai|orpheus|prompt)/i.test(m.id)).map(m=>m.id).sort()}
@@ -265,7 +275,7 @@ return j.data.filter(m=>m.active!==false&&!/(whisper|tts|guard|playai|orpheus|pr
 // Gemini: the newest stable "flash-lite" (its free tier allows hundreds of checks a day; full "flash" only about 20),
 // then "flash"; never preview or exp. The list comes oldest first.
 const gemV=m=>parseFloat((m.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1])||0,newest=l=>l.slice().sort((a,b)=>gemV(b)-gemV(a))[0];
-const aiPick=l=>AI.prov=='gemini'?(newest(l.filter(m=>/^gemini-[\d.]+-flash-lite$/.test(m)))||newest(l.filter(m=>/^gemini-[\d.]+-flash$/.test(m)))||newest(l.filter(m=>/flash/.test(m)))||l[0]):(l.find(m=>/gpt-oss-120b/.test(m))||l.find(m=>/llama-3\.3-70b/.test(m))||l.find(m=>/qwen/.test(m))||l.find(m=>/gpt-oss|llama/.test(m))||l[0]);
+const aiPick=l=>AI.prov=='local'?(['qwen3','gemma3','qwen2.5','llama3'].map(x=>l.find(m=>m.startsWith(x))).find(Boolean)||l[0]):AI.prov=='gemini'?(newest(l.filter(m=>/^gemini-[\d.]+-flash-lite$/.test(m)))||newest(l.filter(m=>/^gemini-[\d.]+-flash$/.test(m)))||newest(l.filter(m=>/flash/.test(m)))||l[0]):(l.find(m=>/gpt-oss-120b/.test(m))||l.find(m=>/llama-3\.3-70b/.test(m))||l.find(m=>/qwen/.test(m))||l.find(m=>/gpt-oss|llama/.test(m))||l[0]);
 // how much of the free limit is left, per service and model. Groq sends the real numbers in its reply headers;
 // Gemini sends nothing, so the app counts its own checks and learns the daily limit from Gemini's "limit reached" reply.
 // The day follows US Pacific time, as both free limits do (Gemini's resets at midnight there).
@@ -304,9 +314,16 @@ return h+`${pl(u.n,'check')} today${tk}${p=='gemini'?'. Gemini does not say how 
 // the limit lines for the given services (only those with a key and model)
 const aiQ=(...ps)=>[...new Set(ps.length?ps:[AI.prov])].filter(p=>p&&aiReady(p)).map(p=>`<p class="aiq">${esc(aiQuota(p))}</p>`).join('');
 // the backup: the other service, when it has a key and the backup is not turned off
-const aiAlt=p=>p=='gemini'?'groq':p=='groq'?'gemini':'',aiBack=()=>{const b=aiAlt(AI.prov);return aiOn()&&AIS.backup!==false&&aiReady(b)?b:''};
+const aiAlt=p=>!p?'':PROVS.find(q=>q!=p&&aiReady(q))||(p=='gemini'?'groq':'gemini'),aiBack=()=>{const b=aiAlt(AI.prov);return aiOn()&&AIS.backup!==false&&aiReady(b)?b:''};
 const wait=ms=>new Promise(f=>setTimeout(f,ms));
+// Ollama takes a few seconds to load a model; start that when the test starts (it then stays loaded for 30 minutes)
+const aiWarm=()=>{if(AI.prov=='local'&&aiOn())fetch(OLL()+'/api/chat',{method:'POST',body:JSON.stringify({model:mOf('local'),keep_alive:'30m'})}).catch(()=>{})};
 async function aiCall(prompt,p){const u=aiU(p),M=mOf(p),K=AIS.keys[p];let r;
+if(p=='local'){try{r=await fetch(OLL()+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({model:M,stream:false,format:'json',think:false,keep_alive:'30m',options:{temperature:.2},messages:[{role:'user',content:prompt}]})})}
+catch(e){throw ollNo()}
+if(!r.ok){let m='';try{m=(await r.json()).error||''}catch(e){}throw aiErr(`Local AI (${M}): ${m||'error '+r.status}`,1)}
+const j=await r.json();u.n++;u.tok+=(j.prompt_eval_count||0)+(j.eval_count||0);saveAI();return j.message?.content||''}
 try{r=p=='gemini'?await fetch(GEM+'models/'+encodeURIComponent(M)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':K},
 body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:.2}})})
 :await fetch(GROQ+'chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+K},
@@ -317,13 +334,14 @@ if(p=='gemini'){u.tok+=j.usageMetadata?.totalTokenCount||0;saveAI();return((j.ca
 groqHead(r);u.tok+=j.usage?.total_tokens||0;saveAI();return j.choices[0].message.content}
 // one service, with a single quiet retry when it is only busy (Gemini's 503 "overloaded" comes and goes within seconds)
 async function aiAsk(prompt,p=AI.prov){try{return await aiCall(prompt,p)}catch(e){if(!/busy/.test(e.message))throw e;await wait(2000);return aiCall(prompt,p)}}
-const sentPrompt=(w,d,t)=>`You are an English teacher for a Bangladeshi student preparing for a vocabulary exam.
+// en: feedback in English (Local AI: small models write poor Bangla, and a shorter answer comes back sooner on a CPU)
+const sentPrompt=(w,d,t,en)=>`You are an English teacher for a Bangladeshi student preparing for a vocabulary exam.
 The student wrote a sentence to practise the word "${w}" (${d.pos}; meaning: ${d.en}; Bangla: ${d.bn}).
 Sentence: "${t}"
 Judge it. Reply with JSON only, in this shape:
 {"verdict":"correct" | "minor" | "wrong",
  "uses_word":true|false, "meaning_ok":true|false, "grammar_ok":true|false, "natural":true|false,
- "feedback":"2-3 short sentences in simple Bangla (Bengali script; English words may stay in English): what is right or wrong with the use of the word, the grammar and how natural it sounds",
+ "feedback":"${en?'1-2 short sentences in simple English':'2-3 short sentences in simple Bangla (Bengali script; English words may stay in English)'}: what is right or wrong with the use of the word, the grammar and how natural it sounds",
  "better":"the student's sentence rewritten: corrected if it has mistakes, otherwise a more polished, exam-level version of the same idea (still using ${w} or a form of it)"}
 "correct" = the word is used in the right meaning and the sentence is grammatical and natural; "minor" = right meaning but small grammar or style problems; "wrong" = the word is missing or used in a wrong meaning, or the sentence makes no sense.`;
 function aiParse(s){const m=String(s).match(/\{[\s\S]*\}/);const o=JSON.parse(m?m[0]:s);return{v:['correct','minor','wrong'].includes(o.verdict)?o.verdict:'minor',fb:String(o.feedback||''),better:String(o.better||''),
@@ -343,7 +361,7 @@ const j=await r.json();if(ST!==z||!z.res)return;z.res.grammar=j.matches.map(m=>(
 catch(e){if(ST!==z||!z.res)return;z.res.grammar='off'}render()}
 const aiErrTxt=e=>e instanceof SyntaxError?'The AI gave an answer the app could not read; try again.':e.message||'The AI check failed.';
 const aiErrOf=(p,e)=>{const t=aiErrTxt(e);return t.includes(AINAME[p])||t.includes(mOf(p))?t:`${AINAME[p]}: ${t}`};
-const aiJudge=async(z,p)=>{const n=z.ns[z.i];return{...aiParse(await aiAsk(sentPrompt(VWL[n-1],D(n),z.text.trim()),p)),by:p}};
+const aiJudge=async(z,p)=>{const n=z.ns[z.i];return{...aiParse(await aiAsk(sentPrompt(VWL[n-1],D(n),z.text.trim(),p=='local'),p)),by:p}};
 // the main AI checks; if it is busy, out of its limit or offline (or answers in a broken form), the backup checks instead
 async function aiSent(){const z=ST,n=z.ns[z.i],d=D(n),w=VWL[n-1];if(!z.res)return;Object.assign(z.res,{ai:'…',aj:null,aj2:null,ai2:'',note:''});render();
 if(aiOn()){const m=AI.prov,b=aiBack();let a=null,msg='',note='';
@@ -360,15 +378,15 @@ try{const a=await aiJudge(z,p);if(ST===z&&z.res===r){r.aj2=a;r.ai2=''}}catch(e){
 const bookEx=n=>{const w=VWL[n-1],seen=new Set([D(n).ex.trim()]),out=[];groupsOf(n).forEach(g=>WD_CONF[g].w.forEach(x=>{if(x.w==w&&!seen.has(x.ex.trim())){seen.add(x.ex.trim());out.push(x.ex)}}));return out};
 function hlText(t,ms){let out='',at=0;[...ms].sort((a,b)=>a.o-b.o).forEach(m=>{if(m.o<at)return;out+=esc(t.slice(at,m.o))+`<span class="gerr">${esc(t.slice(m.o,m.o+m.l))||'&nbsp;'}</span>`;at=m.o+m.l});return out+esc(t.slice(at))}
 // before the test: which AI checks the sentences (or none); a missing key can be pasted right here
-function vSentPick(){const ch=[['gemini',AINAME.gemini],['groq',AINAME.groq],['','No AI']],p=AI.prov,ok=!p||aiReady(p);
-const note=v=>!v?'Grammar check and the book\'s examples only':aiReady(v)?`Key saved · ${AIS.models[v]}${AIS.backup!==false&&aiReady(aiAlt(v))?` · backup: ${AINAME[aiAlt(v)]}`:''}`:'No key yet';
+function vSentPick(){const ch=[['gemini',AINAME.gemini],['groq',AINAME.groq],['local','Local AI (Ollama, this computer)'],['','No AI']],p=AI.prov,ok=!p||aiReady(p);
+const note=v=>!v?'Grammar check and the book\'s examples only':aiReady(v)?`${v=='local'?'Set up':'Key saved'} · ${AIS.models[v]}${AIS.backup!==false&&aiReady(aiAlt(v))?` · backup: ${AINAME[aiAlt(v)]}`:''}`:v=='local'?'Not set up yet':'No key yet';
 return `<div class="sbar"><button class="x" data-act="sback" aria-label="Back">✕</button><div class="prog"><span style="width:0"></span></div><span class="cnt">${pl(Math.min(QO.count,rangeNums('quiz').filter(has).length),'word')}</span></div>
 <article class="card q"><p class="qk">Write sentences</p><p class="qs">Which AI should check your sentences?</p>
 <div class="opts">${ch.map(([v,l],i)=>`<button class="opt${p==v?' right':''}" data-act="aiprov" data-v="${v}"><kbd>${bn(i+1)}</kbd><span>${l}<small class="optnote">${esc(note(v))}</small></span></button>`).join('')}</div>
-${p&&!aiReady(p)?`<div class="aiset"><input id="aikey" type="password" autocomplete="off" placeholder="Paste your ${AINAME[p]} API key"><button class="ghost sm" data-act="aimodels">Save key</button></div>
-<p class="aimsg">${esc(AIM.msg||(p=='gemini'?'Get one free at aistudio.google.com (API keys).':'Get one free at console.groq.com/keys.'))}</p>`:AIM.msg?`<p class="aimsg">${esc(AIM.msg)}</p>`:''}
-${p&&aiReady(p)?`${aiQ(p,aiBack())}<p class="aimsg"><a href="#/settings">Change the key or model in Settings</a></p>`:''}</article>
-<div class="actions"><button class="go wide" data-act="sgo"${ok?'':' disabled'}>Start writing</button><p class="keys">Keys: 1–3, Enter</p></div>`}
+${p&&!aiReady(p)?`${aiKeyBox(p,'','Save key')}
+<p class="aimsg">${esc(AIM.msg||aiHelp(p))}</p>`:AIM.msg?`<p class="aimsg">${esc(AIM.msg)}</p>`:''}
+${p&&aiReady(p)?`${aiQ(p,aiBack())}<p class="aimsg"><a href="#/settings">Change the ${p=='local'?'model':'key or model'} in Settings</a></p>`:''}</article>
+<div class="actions"><button class="go wide" data-act="sgo"${ok?'':' disabled'}>Start writing</button><p class="keys">Keys: 1–4, Enter</p></div>`}
 function vSentRun(){const z=ST,T=z.ns.length;if(z.i>=T)return vSentEnd();const n=z.ns[z.i],d=D(n),w=VWL[n-1],r=z.res,t=z.text.trim();
 let out='';if(r){const g=r.grammar;
 out=`<div class="why ${r.has&&Array.isArray(g)&&!g.length?'ok':Array.isArray(g)&&!g.length&&!r.has?'bad':g=='wait'||g=='off'?'':'bad'}">
@@ -435,6 +453,8 @@ ${f=='fix'&&fixNs.length?`<div class="startbar"><p>${pl(fixNs.length,'word')} to
 // a word keeps the record with more answers; daily counts keep the larger number; sentences are joined
 // (a deleted one stays deleted); stars and words-a-day follow whichever was changed last. The theme stays
 // per device. "Erase progress" and "Load from file" stamp S.rs, so they win over what was there before them.
+// opened as a file (file://): browsers load no modules there and Google allows no sign-in, so the online app is the way
+const LOCAL=location.protocol=='file:',SITE='https://atiq-rahman.github.io/500-words/';
 const SYKEY='vocab500-sync',SY={mod:null,user:null,state:'',err:'',at:0,t:0};
 const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v=='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
 const sentDate=e=>e.id||'';
@@ -461,11 +481,13 @@ remote(r){const m=r?mergeS(S,r):S;if(canon(m)!=canon(S)){S=m;try{localStorage.se
 SY.at=Date.now();SY.err='';const out=canon(m);return r&&out==canon(r)?null:out},
 saved(){SY.at=Date.now();SY.err='';if(location.hash.startsWith('#/settings')&&!busy())render()},
 error(m){SY.err=m;if(!busy())render()}};
-function syncLoad(){if(!SY.mod){SY.state='loading';SY.mod=import('./sync.js').then(m=>{SY.m=m;m.start(syncHooks);return m}).catch(()=>{SY.mod=null;SY.state='off';SY.err='Could not reach Google; check the internet. Progress is kept on this device.';render();return null})}return SY.mod}
+function syncLoad(){if(LOCAL)return Promise.resolve(null);if(!SY.mod){SY.state='loading';SY.mod=import('./sync.js').then(m=>{SY.m=m;m.start(syncHooks);return m}).catch(()=>{SY.mod=null;SY.state='off';SY.err='Could not reach Google; check the internet. Progress is kept on this device.';render();return null})}return SY.mod}
 // after each save, send the progress a moment later (several quick saves become one write)
 function syncPush(){if(!SY.user)return;clearTimeout(SY.t);SY.t=setTimeout(()=>{SY.mod&&SY.mod.then(m=>m&&m.push(canon(S)))},1500)}
 const syncTime=t=>t?new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
-function vSync(){const u=SY.user;if(!u&&!SY.mod&&!SY.err)setTimeout(syncLoad);
+function vSync(){if(LOCAL)return `<section class="set"><h2>Sync with Google</h2><p>Signing in works only in the online app, not in this copy opened from a file. Open <a href="${SITE}" target="_blank" rel="noopener">${SITE.replace('https://','')}</a> and sign in there; it works offline too once opened.</p>
+<p>To take this copy's progress there: “Save to file” below, then “Load from file” in the online app (before or after signing in).</p></section>`;
+const u=SY.user;if(!u&&!SY.mod&&!SY.err)setTimeout(syncLoad);
 return `<section class="set"><h2>Sync with Google</h2>${u?`<div class="syu">${u.photo?`<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">`:''}<p><b>${esc(u.name||u.email)}</b>${u.name?`<br><small>${esc(u.email)}</small>`:''}</p></div>
 <p>Your progress and saved sentences sync by themselves to every device where you sign in with this account.${SY.at?` Last synced at ${syncTime(SY.at)}.`:''}</p>
 ${SY.err?`<p class="aimsg">${esc(SY.err)}</p>`:''}<button class="ghost" data-act="sout">Sign out</button>`
@@ -477,7 +499,7 @@ ${SY.err?`<p class="aimsg">${esc(SY.err)}</p>`:''}<button class="go" data-act="s
 // and in an iPhone home-screen app, where Google's sign-in window may not open.
 const WKEY='vocab500-welcome',RKEY='vocab500-remind';
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return'1'}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-const wantWelcome=()=>!EMBED&&!SY.user&&!lsGet(WKEY)&&!lsGet(SYKEY)&&!busy();
+const wantWelcome=()=>!EMBED&&!LOCAL&&!SY.user&&!lsGet(WKEY)&&!lsGet(SYKEY)&&!busy();
 const preSync=()=>{if(!SY.mod&&!SY.err)setTimeout(syncLoad)};
 function vWelcome(){preSync();const has=Object.keys(S.w).length,ld=SY.state=='loading';
 return `<div class="welcome"><img src="icon.svg" alt="" class="wlogo"><h1 class="title">Vocab 500</h1>
@@ -488,7 +510,7 @@ ${SY.err?`<p class="aimsg">${esc(SY.err)}</p>`:''}
 <button class="linkbtn" data-act="wskip">Continue without signing in</button>
 <p class="wnote sm">Progress then stays only in this browser. You can sign in any time in Settings.</p></div>`}
 // once there is some progress to lose, a reminder on Today (again a week after "Not now")
-function vRemind(started){if(EMBED||SY.user||lsGet(SYKEY)||started<20)return'';const r=lsGet(RKEY);if(r&&dayDiff(r,today())<7)return'';preSync();
+function vRemind(started){if(EMBED||LOCAL||SY.user||lsGet(SYKEY)||started<20)return'';const r=lsGet(RKEY);if(r&&dayDiff(r,today())<7)return'';preSync();
 return `<div class="remind"><p><b>Keep your ${pl(started,'word')} safe.</b> Sign in with Google so the progress is not lost if this browser's data is cleared, and to use it on another device.</p>
 ${SY.err?`<p class="aimsg">${esc(SY.err)}</p>`:''}<div class="rbtn"><button class="ghost sm" data-act="rlater">Not now</button><button class="go sm" data-act="sin"${SY.state=='loading'?' disabled':''}>Sign in</button></div></div>`}
 
@@ -612,7 +634,7 @@ case'next':z.i++;z.pick=null;scrollTo(0,0);break;
 case'qquit':if(z.i>0&&z.i<z.items.length&&!confirm('Stop the quiz?'))return;QZ=null;break;
 case'qdone':QZ=null;break;
 case'sent':SPICK=true;AIM.list=null;AIM.msg='';scrollTo(0,0);break;
-case'sgo':SPICK=false;startSent(rangeNums('quiz'));break;
+case'sgo':SPICK=false;aiWarm();startSent(rangeNums('quiz'));break;
 case'sback':SPICK=false;break;
 case'scheck':checkSent();return;
 case'sai':aiSent();return;
@@ -640,9 +662,9 @@ case'daily':S.daily=+A.c;S.ct=Date.now();save();resetRanges();break;
 case'theme':S.theme=A.v;save();break;
 case'aiback':AIS.backup=A.v=='1';saveAI();break;
 case'aiprov':if(AI.prov!=A.v){AI.prov=A.v;AIM.list=null;AIM.msg='';saveAI()}break;
-case'aimodels':{const k=($('#aikey')||{}).value||'';AI.key=k.trim();saveAI();if(!AI.key){AIM.msg='Paste the key first';break}AIM.msg='Loading models…';render();
-aiModels().then(l=>{AIM.list=l;if(!l.includes(AI.model))AI.model=aiPick(l);saveAI();AIM.msg=l.length?'Saved. Choose a model if you like, then Test it.':'No usable models for this key'}).catch(e=>{AIM.list=null;AIM.msg=e.message||'Could not load models'}).then(render);return}
-case'aitest':AIM.msg='Testing…';render();aiAsk(sentPrompt('abate',D(2),'The storm abated after midnight.')).then(x=>{const a=aiParse(x);AIM.msg=`Works. (${AI.model} said: ${a.v})`}).catch(e=>{AIM.msg=e instanceof SyntaxError?'It answered, but not in the expected form; try another model':e.message||'Failed'}).then(render);return
+case'aimodels':{const k=($('#aikey')||{}).value||'';AI.key=k.trim();saveAI();if(!AI.key&&AI.prov!='local'){AIM.msg='Paste the key first';break}AIM.msg='Loading models…';render();
+aiModels().then(l=>{AIM.list=l;if(!l.includes(AI.model))AI.model=aiPick(l);saveAI();AIM.msg=l.length?'Saved. Choose a model if you like, then Test it.':AI.prov=='local'?'Ollama has no models yet. Run: ollama pull qwen3:4b':'No usable models for this key'}).catch(e=>{AIM.list=null;AIM.msg=e.message||'Could not load models'}).then(render);return}
+case'aitest':AIM.msg='Testing…';render();aiAsk(sentPrompt('abate',D(2),'The storm abated after midnight.',AI.prov=='local')).then(x=>{const a=aiParse(x);AIM.msg=`Works. (${AI.model} said: ${a.v})`}).catch(e=>{AIM.msg=e instanceof SyntaxError?'It answered, but not in the expected form; try another model':e.message||'Failed'}).then(render);return
 case'export':{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download=`vocab500-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return}
 case'import':{const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=()=>{const x=f.files[0];if(!x)return;x.text().then(t=>{try{const o=JSON.parse(t);if(o.v!=1||!o.w)throw 0;if(!confirm('Replace your current progress with the one in this file?'))return;S={...S0,...o,theme:S.theme,rs:Date.now()};save();resetRanges();render();toast('Progress loaded')}catch(e){toast('This is not a Vocab 500 progress file')}})};f.click();return}
 case'reset':if(!confirm('Erase the record of every word you have studied?'))return;S={...JSON.parse(JSON.stringify(S0)),theme:S.theme,rs:Date.now()};save();resetRanges();toast('Progress erased');break;
@@ -662,7 +684,7 @@ const click=s=>{const b=$(s);if(b){e.preventDefault();b.click();return true}retu
 const k=e.key.replace(/[০-৯]/g,c=>BN.indexOf(c));
 if(SES){if(e.key=='Escape')return click('[data-act=quit]');if(e.key==' '||e.key=='Enter'){if(click('[data-act=show]'))return;if(e.key=='Enter')click('[data-act=rate][data-r=good]');else e.preventDefault();return}
 const r={1:'again',2:'hard',3:'good',4:'easy'}[k];if(r)click(`[data-act=rate][data-r=${r}]`);return}
-if(SPICK){if(e.key=='Escape')return click('[data-act=sback]');if(/^[1-3]$/.test(k))return click(`.opts [data-act=aiprov]:nth-child(${k})`);if(e.key=='Enter')click('[data-act=sgo]:not([disabled])');return}
+if(SPICK){if(e.key=='Escape')return click('[data-act=sback]');if(/^[1-4]$/.test(k))return click(`.opts [data-act=aiprov]:nth-child(${k})`);if(e.key=='Enter')click('[data-act=sgo]:not([disabled])');return}
 if(ST){if(e.key=='Escape')return click('[data-act=squit]');if(ST.res&&e.key=='Enter')click('[data-act=smark].go');return}
 if(QZ){if(e.key=='Escape')return click('[data-act=qquit]');if(/^[1-9]$/.test(k))return click(`[data-act=pick][data-i="${+k-1}"]:not([disabled])`);if(e.key=='Enter')click('[data-act=next]')}});
 window.addEventListener('hashchange',()=>{if(SES||QZ||ST||SPICK){SES=null;QZ=null;ST=null;SPICK=false}render();scrollTo(0,0)});

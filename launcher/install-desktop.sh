@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Adds a "Vocab 500" icon to the Desktop and the app menu (Linux). The app runs from these files:
-# no server, no internet needed (fonts fall back to the system ones when offline).
+# Adds a "Vocab 500" icon to the Desktop and the app menu (Linux).
+# It opens the online app (needed for Google sign-in), which also works offline after the first visit.
 set -e
 DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 chmod +x "$DIR/launcher/open.sh"
