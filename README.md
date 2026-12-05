@@ -30,7 +30,8 @@ Keys: Space shows the meaning, 1-4 rate or pick an answer, Enter goes on, Esc st
 
 All four are free. Gemini and Groq ask for no card, and OpenRouter's free models need no payment. Paste the key in **Settings → AI check** (or on the screen before the
 sentence test), tap **Save & load models**, then **Test it**. Keys stay in this browser only. Set up two or more:
-the first is the main AI, the next one steps in when it is busy or out of its daily limit.
+the chosen one checks every sentence; when it is busy or out of its daily limit, tap another AI's button
+(*Ask Groq*, *Ask OpenRouter* …) under the sentence. The app never switches by itself.
 
 | AI | Free limit | Get the key |
 |---|---|---|

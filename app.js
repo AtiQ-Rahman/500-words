@@ -214,26 +214,24 @@ return `<div class="wnav"><a class="backlink" href="#/words">← Word list</a><s
 ${has(n)?`<div class="state"><span>${LEVEL[level(n)]}${r?`, next review ${r.due<=today()?'today':dayDiff(today(),r.due)==1?'tomorrow':'in '+dayDiff(today(),r.due)+' days'}`:''}</span><span>${r?'':`<button class="ghost sm" data-act="add" data-n="${n}">Add to today</button>`}<button class="ghost sm" data-act="known" data-n="${n}">I know this</button></span></div>`:''}</article>
 ${sentOf(n).length?`<section class="wsents"><h2 class="sub">Your sentences</h2><div class="sents">${sentOf(n).map(e=>sentHtml(e)).join('')}</div></section>`:''}`}
 
-// the backup line in Settings: on/off when both keys are there, otherwise how to add the second key
 const README='https://github.com/AtiQ-Rahman/500-words#ai-check-getting-a-key';
 const msgH=t=>esc(t).replace('See the README.',`<a href="${README}" target="_blank" rel="noopener">Open the setup steps</a>.`);
 const aiKeyBox=(p,v,btn)=>p=='local'?`<div class="aiset"><input id="aikey" type="text" autocomplete="off" spellcheck="false" placeholder="${OLLDEF}" value="${esc(AIS.keys.local||OLLDEF)}"><button class="ghost sm" data-act="aimodels">Connect &amp; load models</button></div>`
 :`<div class="aiset"><input id="aikey" type="password" autocomplete="off" placeholder="Paste your ${AINAME[p]} API key" value="${esc(v)}"><button class="ghost sm" data-act="aimodels">${btn}</button></div>`;
 const aiHelp=p=>p=='local'?'Install Ollama on this computer and pull a model (for example: ollama pull qwen3:4b), then Connect. See the README.':p=='or'?'Get one free at openrouter.ai/keys (free models cost nothing; 50 checks a day). See the README.':p=='gemini'?'Get one free at aistudio.google.com (API keys).':'Get one free at console.groq.com/keys.';
-function vBackup(){const m=AI.prov,b=aiAlt(m);if(!aiOn())return'';
-if(!aiReady(b))return `<p class="aimsg">Tip: add a ${AINAME[b]} key too (tap ${AINAME[b]} above, paste the key, then tap ${AINAME[m]} again). It then steps in when ${AINAME[m]} is busy or out of its free limit, and can give a second opinion on a sentence.</p>`;
-return `<h3 class="aih">Backup</h3><p class="aimsg">When ${AINAME[m]} ${m=='local'?'is not running or fails':'is busy or out of its free limit'}, ${AINAME[b]} (${esc(mOf(b))}) checks the sentence instead.</p>
-<div class="days">${[[1,'On'],[0,'Off']].map(([v,l])=>`<button class="chip${(AIS.backup!==false)==!!v?' on':''}" data-act="aiback" data-v="${v}">${l}</button>`).join('')}</div>`}
+// with only one AI set up: a tip to add another, so there is a choice when this one is busy or out of its limit
+function vMore(){if(!aiOn()||PROVS.some(q=>q!=AI.prov&&aiReady(q)))return'';const o=PROVS.find(q=>q!=AI.prov&&q!='local');
+return `<p class="aimsg">Tip: set up ${AINAME[o]} or another AI too. When ${AINAME[AI.prov]} is busy or out of its free limit, you can then check the sentence with it in one tap; the app never switches by itself.</p>`}
 function vSettings(){const th=[['system','Same as device'],['light','Light'],['dark','Dark']];
 return `<h1 class="title">Settings</h1>
 ${vSync()}
 <section class="set"><h2>New words a day</h2><p>Each day brings this many new words: with 10, Day 1 is #1–10. Days 1–6 of a week are new words, Day 7 revises the whole week. More new words also means more reviews.</p><div class="days">${[5,10,15,20].map(c=>`<button class="chip${S.daily==c?' on':''}" data-act="daily" data-c="${c}">${c}</button>`).join('')}</div></section>
 <section class="set"><h2>Theme</h2><div class="days">${th.map(([v,l])=>`<button class="chip${S.theme==v?' on':''}" data-act="theme" data-v="${v}">${l}</button>`).join('')}</div></section>
-<section class="set"><h2>AI check for your sentences</h2><p>With a free API key the sentence test also checks the meaning and whether it sounds natural. Google AI Studio (aistudio.google.com), GroqCloud (console.groq.com) and OpenRouter (openrouter.ai, many free models with one key, 50 checks a day) give keys free, no card. Each key is saved in this browser only (not in the progress file), so you paste it once. Local AI runs a free model on this computer with Ollama: no key and no limits, but slower, and only on a computer that has it. The one you choose here is the main AI; another one that is set up is the backup.</p>
+<section class="set"><h2>AI check for your sentences</h2><p>With a free API key the sentence test also checks the meaning and whether it sounds natural. Google AI Studio (aistudio.google.com), GroqCloud (console.groq.com) and OpenRouter (openrouter.ai, many free models with one key, 50 checks a day) give keys free, no card. Each key is saved in this browser only (not in the progress file), so you paste it once. Local AI runs a free model on this computer with Ollama: no key and no limits, but slower, and only on a computer that has it. The one you choose here checks every sentence; after a check, any other one that is set up can be asked with one tap.</p>
 <div class="days">${[['','Off'],['gemini','Google Gemini'],['groq','Groq'],['or','OpenRouter'],['local','Local AI (Ollama)']].map(([v,l])=>`<button class="chip${(AI.prov||'')==v?' on':''}" data-act="aiprov" data-v="${v}">${l}</button>`).join('')}</div>
 ${AI.prov?`${aiKeyBox(AI.prov,AI.key||'','Save &amp; load models')}${AI.prov=='local'&&!AI.model?`<p class="aimsg">${msgH(aiHelp('local'))}</p>`:''}
 ${AIM.list?`<div class="aimodel"><div class="plabel">Model <small>(tap one)</small></div><div class="mlist">${AIM.list.map(m=>`<button class="chip${m==AI.model?' on':''}" data-act="aimodel" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div></div>`:AI.model?`<p class="aimodel">Model: <b>${esc(AI.model)}</b> <button class="linkbtn" data-act="aimodels">change</button></p>`:''}
-${aiQ(AI.prov,aiBack())}${AIM.msg?`<p class="aimsg">${msgH(AIM.msg)}</p>`:''}${aiOn()?`<button class="ghost sm" data-act="aitest">Test it</button>`:''}${vBackup()}`:''}</section>
+${aiQ(AI.prov)}${AIM.msg?`<p class="aimsg">${msgH(AIM.msg)}</p>`:''}${aiOn()?`<button class="ghost sm" data-act="aitest">Test it</button>`:''}${vMore()}`:''}</section>
 <section class="set"><h2>Move your progress to another device</h2><p>Progress is kept in this browser. Save it to a file and open that file on the other device.</p><div class="days"><button class="ghost" data-act="export">Save to file</button><button class="ghost" data-act="import">Load from file</button></div></section>
 <section class="set"><h2>Start over</h2><p>This erases the record of every word you have studied.</p><button class="ghost danger" data-act="reset">Erase progress</button></section>`}
 
@@ -294,7 +292,7 @@ const aiPick=l=>AI.prov=='or'?(['google/gemma-4-31b','nvidia/nemotron-3-ultra','
 // how much of the free limit is left, per service and model. Groq sends the real numbers in its reply headers;
 // Gemini sends nothing, so the app counts its own checks and learns the daily limit from Gemini's "limit reached" reply.
 // The day follows US Pacific time, as both free limits do (Gemini's resets at midnight there).
-// Every helper takes the service (p), since a check can go to the main AI, the backup, or both.
+// Every helper takes the service (p), since one sentence can be checked by several AIs.
 const ptNow=()=>{const n=new Date();return new Date(n.toLocaleString('en-US',{timeZone:'America/Los_Angeles'}))};
 const ptDay=()=>{const d=ptNow();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 const ptReset=()=>{const la=ptNow(),nx=new Date(la);nx.setHours(24,0,0,0);return new Date(Date.now()+(nx-la)).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
@@ -335,8 +333,6 @@ if(l.day)return h+`about ${Math.max(0,l.day-u.n)} of ${l.day} checks left today 
 return h+`${pl(u.n,'check')} today${tk}${p=='gemini'?'. Gemini does not say how many are left; the app learns the daily limit the first time it is reached.':''}`}
 // the limit lines for the given services (only those with a key and model)
 const aiQ=(...ps)=>[...new Set(ps.length?ps:[AI.prov])].filter(p=>p&&aiReady(p)).map(p=>`<p class="aiq">${esc(aiQuota(p))}</p>`).join('');
-// the backup: the other service, when it has a key and the backup is not turned off
-const aiAlt=p=>!p?'':PROVS.find(q=>q!=p&&aiReady(q))||(p=='gemini'?'groq':'gemini'),aiBack=()=>{const b=aiAlt(AI.prov);return aiOn()&&AIS.backup!==false&&aiReady(b)?b:''};
 const wait=ms=>new Promise(f=>setTimeout(f,ms));
 // Ollama takes a few seconds to load a model; start that when the test starts (it then stays loaded for 30 minutes)
 const aiWarm=()=>{if(AI.prov=='local'&&aiOn())fetch(OLL()+'/api/chat',{method:'POST',body:JSON.stringify({model:mOf('local'),keep_alive:'30m'})}).catch(()=>{})};
@@ -391,12 +387,12 @@ const aiErrOf=(p,e)=>{const t=aiErrTxt(e);return t.includes(AINAME[p])||t.includ
 // small models sometimes "correct" a sentence by dropping the word itself: a rewrite or example without the word is thrown away
 const aiJudge=async(z,p)=>{const n=z.ns[z.i],a=aiParse(await aiAsk(sentPrompt(VWL[n-1],D(n),z.text.trim(),p=='local'),p));
 if(a.better&&!usesWord(n,a.better)){a.lost=a.better;a.better=''}a.ex=a.ex.filter(x=>usesWord(n,x));return{...a,by:p}};
-// the main AI checks; if it is busy, out of its limit or offline (or answers in a broken form), the backup checks instead
+// the chosen AI checks; if it fails (busy, out of its limit, offline, a broken answer) the app says so and the learner
+// picks another AI with the named buttons; it never switches by itself
 async function aiSent(){const z=ST,n=z.ns[z.i],d=D(n),w=VWL[n-1];if(!z.res)return;Object.assign(z.res,{ai:'…',aj:null,note:'',busy:AI.prov});if(!z.res.ops)z.res.ops=[];render();
-if(aiOn()){const m=AI.prov,b=aiBack();let a=null,msg='',note='';
-try{a=await aiJudge(z,m)}catch(e){msg=aiErrOf(m,e);if(b&&(e.swap||e instanceof SyntaxError)){if(ST===z&&z.res){z.res.ai=`${msg} Asking ${AINAME[b]} instead…`;z.res.busy=b;render()}
-try{a=await aiJudge(z,b);note=`${msg} So ${AINAME[b]} checked it instead.`}catch(e2){msg+=' '+aiErrOf(b,e2)}}}
-if(ST===z&&z.res){if(a){z.res.ai='';z.res.aj=a;z.res.note=note}else z.res.ai=msg}render();return}
+if(aiOn()){const m=AI.prov;let a=null,msg='';
+try{a=await aiJudge(z,m)}catch(e){msg=aiErrOf(m,e)+(PROVS.some(q=>q!=m&&aiReady(q))?' You can check it with another AI: tap its button above.':'')}
+if(ST===z&&z.res){if(a){z.res.ai='';z.res.aj=a}else z.res.ai=msg}render();return}
 try{if(await LanguageModel.availability()=='unavailable')throw 0;const m=await LanguageModel.create();
 const a=await m.prompt(`A student learning English vocabulary wrote this sentence to practise the word "${w}" (${d.pos}: ${d.en}).\nSentence: "${z.text.trim()}"\nIs "${w}" used with the right meaning, and is the sentence grammatical? Answer in at most 3 short lines: first "Correct" or "Not correct", then why, then a corrected sentence if needed.`);
 if(ST===z)z.res.ai=a.trim()}catch(e){if(ST===z)z.res.ai='Chrome\'s built-in AI is not ready on this device.'}render()}
@@ -439,13 +435,13 @@ const bookEx=n=>{const w=VWL[n-1],seen=new Set([D(n).ex.trim()]),out=[];groupsOf
 function hlText(t,ms){let out='',at=0;[...ms].sort((a,b)=>a.o-b.o).forEach(m=>{if(m.o<at)return;out+=esc(t.slice(at,m.o))+`<span class="gerr">${esc(t.slice(m.o,m.o+m.l))||'&nbsp;'}</span>`;at=m.o+m.l});return out+esc(t.slice(at))}
 // before the test: which AI checks the sentences (or none); a missing key can be pasted right here
 function vSentPick(){const ch=[['gemini',AINAME.gemini],['groq',AINAME.groq],['or',AINAME.or],['local','Local AI (Ollama, this computer)'],['','No AI']],p=AI.prov,ok=!p||aiReady(p);
-const note=v=>!v?'Grammar check and the book\'s examples only':aiReady(v)?`${v=='local'?'Set up':'Key saved'} · ${AIS.models[v]}${AIS.backup!==false&&aiReady(aiAlt(v))?` · backup: ${AINAME[aiAlt(v)]}`:''}`:v=='local'?'Not set up yet':'No key yet';
+const note=v=>!v?'Grammar check and the book\'s examples only':aiReady(v)?`${v=='local'?'Set up':'Key saved'} · ${AIS.models[v]}`:v=='local'?'Not set up yet':'No key yet';
 return `<div class="sbar"><button class="x" data-act="sback" aria-label="Back">✕</button><div class="prog"><span style="width:0"></span></div><span class="cnt">${pl(Math.min(SO.count,rangeNums('write').filter(has).length),'word')}</span></div>
 <article class="card q"><p class="qk">Write sentences</p><p class="qs">Which AI should check your sentences?</p>
 <div class="opts">${ch.map(([v,l],i)=>`<button class="opt${p==v?' right':''}" data-act="aiprov" data-v="${v}"><kbd>${bn(i+1)}</kbd><span>${l}<small class="optnote">${esc(note(v))}</small></span></button>`).join('')}</div>
 ${p&&!aiReady(p)?`${aiKeyBox(p,'','Save key')}
 <p class="aimsg">${msgH(AIM.msg||aiHelp(p))}</p>`:AIM.msg?`<p class="aimsg">${msgH(AIM.msg)}</p>`:''}
-${p&&aiReady(p)?`${aiQ(p,aiBack())}<p class="aimsg"><a href="#/settings">Change the ${p=='local'?'model':'key or model'} in Settings</a></p>`:''}</article>
+${p&&aiReady(p)?`${aiQ(p)}<p class="aimsg"><a href="#/settings">Change the ${p=='local'?'model':'key or model'} in Settings</a></p>`:''}</article>
 <div class="actions"><button class="go wide" data-act="sgo"${ok?'':' disabled'}>Start writing</button><p class="keys">Keys: 1–5, Enter</p></div>`}
 function vSentRun(){const z=ST,T=z.ns.length;if(z.i>=T)return vSentEnd();const n=z.ns[z.i],d=D(n),w=VWL[n-1],r=z.res,t=z.text.trim();
 let out='';if(r){const g=r.grammar;
@@ -456,7 +452,7 @@ ${g=='wait'?'<p class="tip">Checking grammar…</p>':g=='off'?'<p class="tip">Gr
 <div class="model"><p class="qk">Examples from the book: does your sentence use it like these?</p><p><b>${esc(w)}</b>: ${esc(d.bn)}</p><p class="ex">${mark(d.ex,w)}</p><p class="tip">${esc(d.exb)}</p>
 ${bookEx(n).map(x=>`<p class="ex more">${mark(x,w)}</p>`).join('')}
 <div class="aibar"><button class="ghost sm" data-act="sgoogle">Ask Google</button>${aiBtns(r)}</div>
-${r.ai&&r.ai!='…'?`<p class="ai">${msgH(r.ai)}</p>${r.ai!='…'&&!r.aj?aiQ(AI.prov,aiBack()):''}`:''}${(r.ops||[]).filter(o=>o.err).map(o=>`<p class="ai">${msgH(o.err)}</p>`).join('')}${r.ai=='…'?waitBox(r.busy):(r.ops||[]).some(o=>o.st)?waitBox((r.ops.find(o=>o.st)||{}).p):''}</div>`;
+${r.ai&&r.ai!='…'?`<p class="ai">${msgH(r.ai)}</p>${r.ai!='…'&&!r.aj?aiQ(AI.prov):''}`:''}${(r.ops||[]).filter(o=>o.err).map(o=>`<p class="ai">${msgH(o.err)}</p>`).join('')}${r.ai=='…'?waitBox(r.busy):(r.ops||[]).some(o=>o.st)?waitBox((r.ops.find(o=>o.st)||{}).p):''}</div>`;
 if(r.aj){const all=[r.aj,...(r.ops||[]).filter(o=>o.a).map(o=>o.a)],a=r.aj,two=all.length>1;
 const box=(a,lab)=>`<div class="why aiv ${a.v=='correct'?'ok':'bad'}"><p class="verdict"${a.v=='minor'?' style="color:var(--hard)"':''}>${lab}: ${a.v=='correct'?'✓ Correct and natural':a.v=='minor'?'Almost: small problems':'✗ Not correct'}</p>
 ${a.flags.length?`<p class="flags">${a.flags.map(([l,ok])=>`<span class="${ok?'y':'n'}">${ok?'✓':'✗'} ${l}</span>`).join('')}</p>`:''}<p class="tip">${esc(a.fb)}</p></div>`;
@@ -723,7 +719,6 @@ case'known':{const n=+A.n,o=rec(n)||{r:0,x:0,at:today()};S.w[n]={...o,b:4,due:ad
 case'daily':S.daily=+A.c;S.ct=Date.now();save();resetRanges();break;
 case'theme':S.theme=A.v;save();break;
 case'aimodel':AI.model=A.v;saveAI();AIM.msg='Model changed. Test it?';break;
-case'aiback':AIS.backup=A.v=='1';saveAI();break;
 case'aiprov':if(AI.prov!=A.v){AI.prov=A.v;AIM.list=null;AIM.msg='';saveAI()}break;
 case'aimodels':{const k=($('#aikey')||{}).value||'';AI.key=k.trim();saveAI();if(!AI.key&&AI.prov!='local'){AIM.msg='Paste the key first';break}AIM.msg='Loading models…';render();
 aiModels().then(l=>{AIM.list=l;if(!l.includes(AI.model))AI.model=aiPick(l);saveAI();AIM.msg=l.length?'Saved. Choose a model if you like, then Test it.':AI.prov=='local'?'Ollama has no models yet. Run: ollama pull qwen3:4b':'No usable models for this key'}).catch(e=>{AIM.list=null;AIM.msg=e.message||'Could not load models'}).then(render);return}
