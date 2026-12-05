@@ -19,7 +19,7 @@ and its close words (abate / allay / alleviate / mitigate …) side by side with
   stays in the browser (not in the progress file). Without a key: compare with the book's example, or ask Google /
   Chrome's built-in AI. Then mark it right or wrong.
   **Local AI (Ollama)** checks with a model on your own computer; see [Local AI](#local-ai-ollama).
-  While an AI checks, the app shows a word to revise: meaning, memory trick and 3+ sentences from the book.
+  While an AI checks, the app shows a word to revise: its meaning and memory trick.
 - **Close words:** the close-word groups. **Word list:** all 500, search by word, number or Bangla meaning.
 - **Google** on a card searches "*word* Bangla meaning with mnemonic" in a small window beside the app.
 

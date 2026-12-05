@@ -405,21 +405,21 @@ if(ST===z)z.res.ai=a.trim()}catch(e){if(ST===z)z.res.ai='Chrome\'s built-in AI i
 const wordSents=n=>{const d=D(n),w=VWL[n-1],out=[d.ex,...bookEx(n)];if(d.fb&&/_{2,}/.test(d.fb))out.push(d.fb.replace(/_{2,}/,w));
 sentOf(n).forEach(e=>{if(e.ok)out.push(e.fix||e.t)});return[...new Set(out.map(x=>x.trim()))]};
 // while an AI checks: a ring that fills over the AI's usual time, with the seconds waited, and below it a word to
-// revise (meaning, memory trick, 3+ sentences from the book) that changes every 15 seconds; a thin bar shows when.
+// revise (its meaning and memory trick, no sentences) that changes every 10 seconds; a thin bar shows when.
 // The word stays the same across re-renders (the grammar result arrives meanwhile); a 1-second ticker updates only this box.
 const WAIT={t0:0,n:0,at:0,p:'',pt:0};
-const waitPick=()=>{const cur=ST&&ST.ns[ST.i],ok=x=>has(x)&&x!=cur&&wordSents(x).length>=3,seen=Object.keys(S.w).map(Number).filter(ok),all=seen.length>=5?seen:Array.from({length:N},(_,i)=>i+1).filter(ok);return all[Math.floor(Math.random()*all.length)]};
+const waitPick=()=>{const cur=ST&&ST.ns[ST.i],ok=x=>has(x)&&x!=cur,seen=Object.keys(S.w).map(Number).filter(ok),all=seen.length>=5?seen:Array.from({length:N},(_,i)=>i+1).filter(ok);return all[Math.floor(Math.random()*all.length)]};
 const waitNow=()=>{const el=Date.now()-WAIT.pt,ex=aiAvg(WAIT.p);return{f:Math.min(1,el/ex),s:Math.round(el/1000),over:el>ex,txt:el<ex?`usually about ${Math.round(ex/1000)} s · about ${Math.max(1,Math.ceil((ex-el)/1000))} s left`:'taking longer than usual…'}};
 const waitIn=()=>{const n=WAIT.n,d=D(n),w=VWL[n-1];return `<p class="wmk">Meanwhile, revise a word</p><div class="wbar"><span style="animation-delay:-${((Date.now()-WAIT.at)/1000).toFixed(1)}s"></span></div>
 <p class="ww"><b>${esc(w)}</b> <span class="wpos">${esc(d.pos)}</span></p><p class="wbn">${esc(d.bn)}</p>
-<div class="hook"><span class="hk">Memory trick</span><p>${esc(d.mn)}</p></div>${wordSents(n).slice(0,4).map(x=>`<p class="ex">${mark(x,w)}</p>`).join('')}`};
+<div class="hook"><span class="hk">Memory trick</span><p>${esc(d.mn)}</p></div>`};
 function waitBox(p){if(!WAIT.t0){WAIT.t0=WAIT.at=Date.now();WAIT.n=waitPick()}if(WAIT.p!=p){WAIT.p=p;WAIT.pt=Date.now()}const q=waitNow();
 return `<div class="await" id="aiwait"><div class="wtop"><div class="wring${q.over?' over':''}" id="airing"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="rb" cx="22" cy="22" r="19"/><circle class="rf" cx="22" cy="22" r="19" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${(100-q.f*100).toFixed(1)}"/></svg><b id="aisec">${q.s}</b></div>
 <div><p class="wt">${esc(AINAME[p]||'AI')} is checking your sentence</p><p class="wl" id="ailft">${q.txt}</p></div></div>${WAIT.n?`<div id="aiword">${waitIn()}</div>`:''}</div>`}
 setInterval(()=>{const e=document.getElementById('aiwait');if(!e){WAIT.t0=0;WAIT.p='';return}const q=waitNow(),g=document.getElementById('airing');
 if(g){g.classList.toggle('over',q.over);g.querySelector('.rf').setAttribute('stroke-dashoffset',(100-q.f*100).toFixed(1));g.querySelector('b').textContent=q.s}
 const l=document.getElementById('ailft');if(l)l.textContent=q.txt;
-if(Date.now()-WAIT.at>15000){WAIT.n=waitPick()||WAIT.n;WAIT.at=Date.now();const w=document.getElementById('aiword');if(w)w.innerHTML=waitIn()}},1000);
+if(Date.now()-WAIT.at>10000){WAIT.n=waitPick()||WAIT.n;WAIT.at=Date.now();const w=document.getElementById('aiword');if(w)w.innerHTML=waitIn()}},1000);
 // any AI by name: the first answer is the main one (asking that AI again replaces it); the others are second opinions
 // that show under it. "Ask all" asks every AI that has not answered yet.
 const aiDone=(r,q)=>!!(r.aj&&r.aj.by==q||(r.ops||[]).some(o=>o.p==q&&o.a)),aiBusy=(r,q)=>!!(r.ai=='…'&&r.busy==q||(r.ops||[]).some(o=>o.p==q&&o.st));
