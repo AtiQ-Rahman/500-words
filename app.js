@@ -111,11 +111,11 @@ return `<div class="chead"><span class="where">${where(n)}</span>${starBtn(n)}</
 <div class="wline"><h1 class="word">${esc(w)}</h1>${sayBtn(w)}${open?findBtn(w):''}</div>${d?`<p class="pos">${esc(d.pos)}</p>`:''}`}
 
 // ---------- the range picker: by week and day, or any numbers ----------
-// R = {k:'learn'|'quiz', w: week, d: day number (0 = the whole week), a, z}
-const RG={learn:{},quiz:{}};
+// R = {k:'learn'|'quiz'|'write', w: week, d: day number (0 = the whole week), a, z}
+const RG={learn:{},quiz:{},write:{}};
 function setRange(k,w,d){const r=RG[k];r.w=w;r.d=d;[r.a,r.z]=dayRange(d)}
-// Learn starts on the week's first day, Quiz on its revision day
-function resetRanges(){setRange('learn',1,1);setRange('quiz',1,revDay(1))}
+// Learn starts on the week's first day, Quiz and Sentences on its revision day (the whole week)
+function resetRanges(){setRange('learn',1,1);setRange('quiz',1,revDay(1));setRange('write',1,revDay(1))}
 function rangePicker(k){const r=RG[k],[a,z]=weekRange(r.w),d0=(r.w-1)*7+1,d1=revDay(r.w);
 const wdone=w=>{const[x,y]=weekRange(w);let c=0;for(let n=x;n<=y;n++)if(level(n)>=2)c++;return c/(y-x+1)};
 return `<div class="picker">
@@ -132,14 +132,15 @@ let SES=null,QZ=null,ST=null,SPICK=false,IX={q:'',f:'all'};
 const NAV=[['today','Today','<path d="M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4"/><circle cx="12" cy="12" r="4"/>'],
 ['learn','Learn','<path d="M4 5h11a3 3 0 0 1 3 3v12H7a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 13h4"/>'],
 ['quiz','Quiz','<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/>'],
+['write','Sentences','<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4M12 20h8"/>'],
 ['diff','Close words','<path d="M7 4v16M17 4v16M7 8h10M7 16h10"/>'],
 ['words','Word list','<path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3"/>'],
 ['settings','Settings','<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>']];
 function route(){const h=location.hash.replace(/^#\/?/,'').split('/');return{v:h[0]||'today',p:h[1]||''}}
 function render(){applyTheme();const R=route(),focus=!!(SES||QZ||ST||SPICK);document.body.classList.toggle('focus',focus);
-const cur=R.v=='w'?'words':R.v=='sent'?'quiz':R.v=='progress'?'today':R.v;
+const cur=R.v=='w'?'words':R.v=='sent'?'write':R.v=='progress'?'today':R.v;
 $('#nav').innerHTML=`<a class="brand" href="#/" aria-label="Vocab 500: Today"><img src="icon.svg" alt=""><span>Vocab<b>500</b></span></a>`+NAV.map(([k,l,ic])=>`<a href="#/${k=='today'?'':k}" class="ni${cur==k?' on':''}"${cur==k?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span>${l}</span></a>`).join('');
-let h;if(wantWelcome()){document.body.classList.add('focus');h=vWelcome()}else if(SES)h=vSession();else if(QZ)h=vQuizRun();else if(ST)h=vSentRun();else if(SPICK)h=vSentPick();else h=({today:vToday,learn:vLearn,quiz:vQuiz,diff:vDiff,words:vWords,w:vWord,sent:vSents,progress:vProgress,settings:vSettings}[R.v]||vToday)(R.p);
+let h;if(wantWelcome()){document.body.classList.add('focus');h=vWelcome()}else if(SES)h=vSession();else if(QZ)h=vQuizRun();else if(ST)h=vSentRun();else if(SPICK)h=vSentPick();else h=({today:vToday,learn:vLearn,quiz:vQuiz,write:vWrite,diff:vDiff,words:vWords,w:vWord,sent:vSents,progress:vProgress,settings:vSettings}[R.v]||vToday)(R.p);
 $('#main').innerHTML=h}
 
 // Today: the day's study, the 500-word map
@@ -167,6 +168,17 @@ return `<h1 class="title">Learn</h1><p class="lead">Pick a week and a day, or an
 ${rangePicker('learn')}
 <div class="startbar"><p>${pl(ns.length,'word')}${ready.length<ns.length?`, ${ready.length} written so far`:''}</p><button class="go" data-act="learn"${ready.length?'':' disabled'}>Start</button></div>`}
 
+// Sentences: write your own sentence with each word of a part
+const SO={count:10};
+function vWrite(){const ns=rangeNums('write').filter(has),L=S.sent||[],fx=L.filter(toFix).length,p=AI.prov;
+return `<h1 class="title">Sentences <small>(বাক্য গঠন)</small></h1><p class="lead">Make your own sentence with each word. The app checks that the word is there and the grammar (free, online); an AI can also judge the meaning and how natural it sounds, and rewrite it. Compare with the book's examples, then mark it right or wrong; every sentence is saved.</p>
+${rangePicker('write')}
+<div class="qopts"><div class="plabel">Words</div><div class="days">${[5,10,15,20].map(c=>`<button class="chip${SO.count==c?' on':''}" data-act="sc" data-c="${c}">${bn(c)}</button>`).join('')}</div>
+<p class="aimsg">AI check: <b>${p&&aiReady(p)?`${esc(AINAME[p])} · ${esc(mOf(p))}`:'off'}</b> <small>(you can change it when you start)</small></p></div>
+<div class="startbar"><p>${pl(Math.min(SO.count,ns.length),'word')} from this part</p><button class="go" data-act="sent"${ns.length?'':' disabled'}>Start writing</button></div>
+<div class="sentbox"><h2 class="sub">My sentences</h2>${L.length?`<p class="lead">${pl(L.length,'saved sentence')}${fx?`, <b>${fx} to fix</b>`:''}.</p>
+<div class="days"><a class="ghost" href="#/sent/${fx?'fix':'all'}">${fx?'See the ones to fix':'See them all'}</a>${fx?`<button class="ghost" data-act="sredo">Write the ${fx==1?'word':'words'} to fix again</button>`:''}</div>`:'<p class="lead">None yet. They are saved when you mark them right or wrong.</p>'}</div>`}
+
 // Quiz: which words, how many questions, what kind
 const QO={count:10,weak:false,close:true,fam:true};
 function vQuiz(){const ns=rangeNums('quiz').filter(has),weak=ns.filter(n=>level(n)==1);
@@ -176,10 +188,7 @@ ${rangePicker('quiz')}
 <label class="tick"><input type="checkbox" data-act="qw"${QO.weak?' checked':''}> Only words I'm still learning <small>(${weak.length})</small></label>
 <label class="tick"><input type="checkbox" data-act="qcl"${QO.close?' checked':''}> Include close-word questions</label>
 <label class="tick"><input type="checkbox" data-act="qfm"${QO.fam?' checked':''}> Include word-family questions <small>(noun? adjective? …)</small></label></div>
-<div class="startbar"><p>From ${pl(ns.length,'word')}</p><button class="go" data-act="quiz"${ns.length?'':' disabled'}>Start quiz</button></div>
-<div class="sentbox"><h2 class="sub">Write sentences <small>(বাক্য গঠন)</small></h2><p class="lead">Make your own sentence with each word. The grammar is checked for free online (LanguageTool); then compare the meaning with the book's example, or ask Google${hasAI()?' or Chrome’s built-in AI':''}.</p>
-<div class="startbar"><p>${pl(Math.min(QO.count,ns.length),'word')} from this part</p><button class="go" data-act="sent"${ns.length?'':' disabled'}>Start writing</button></div>
-${(S.sent||[]).length?`<p class="lead"><a href="#/sent">My sentences</a>: ${pl(S.sent.length,'saved sentence')}${S.sent.filter(toFix).length?`, ${S.sent.filter(toFix).length} to fix`:''}</p>`:''}</div>`}
+<div class="startbar"><p>From ${pl(ns.length,'word')}</p><button class="go" data-act="quiz"${ns.length?'':' disabled'}>Start quiz</button></div>`}
 
 // Close words
 function vDiff(g){if(g&&WD_CONF[g])return `<a class="backlink" href="#/diff">← All close words</a><h1 class="title">${esc(WD_CONF[g].t)}</h1>${groupHtml(g,'')}<div class="startbar"><p>${pl(WD_CONF[g].q.length,'question')}</p><button class="go" data-act="gquiz" data-g="${g}">Quiz these</button></div>`;
@@ -356,7 +365,7 @@ flags:[['uses_word','word used'],['meaning_ok','meaning'],['grammar_ok','grammar
 const hasAI=()=>typeof LanguageModel!='undefined';
 const stemOf=w=>w.replace(/(e|y)$/,'').slice(0,Math.max(4,Math.min(w.length-1,6)));
 const usesWord=(n,t)=>{const ws=t.toLowerCase().match(/[a-z-]+/g)||[];return family(n).some(x=>[x.w,...x.alt].some(f=>{const st=stemOf(f);return ws.some(y=>y.startsWith(st))}))};
-function startSent(from){const ns=shuffle(from.filter(has)).slice(0,QO.count);if(!ns.length){toast('No words in this part');return}ST={ns,from,i:0,text:'',res:null,ok:0,bad:[]};scrollTo(0,0)}
+function startSent(from){const ns=shuffle(from.filter(has)).slice(0,SO.count);if(!ns.length){toast('No words in this part');return}ST={ns,from,i:0,text:'',res:null,ok:0,bad:[]};scrollTo(0,0)}
 async function checkSent(){const z=ST,t=z.text.trim(),n=z.ns[z.i];if(!t)return;z.res={grammar:'wait',has:usesWord(n,t)};render();if(aiOn())aiSent();
 try{const r=await fetch('https://api.languagetool.org/v2/check',{method:'POST',body:new URLSearchParams({text:t,language:'en-US'})});if(!r.ok)throw 0;
 const j=await r.json();if(ST!==z||!z.res)return;z.res.grammar=j.matches.map(m=>({o:m.offset,l:m.length,msg:m.message,fix:m.replacements.slice(0,3).map(x=>x.value)}))}
@@ -396,7 +405,7 @@ function hlText(t,ms){let out='',at=0;[...ms].sort((a,b)=>a.o-b.o).forEach(m=>{i
 // before the test: which AI checks the sentences (or none); a missing key can be pasted right here
 function vSentPick(){const ch=[['gemini',AINAME.gemini],['groq',AINAME.groq],['local','Local AI (Ollama, this computer)'],['','No AI']],p=AI.prov,ok=!p||aiReady(p);
 const note=v=>!v?'Grammar check and the book\'s examples only':aiReady(v)?`${v=='local'?'Set up':'Key saved'} · ${AIS.models[v]}${AIS.backup!==false&&aiReady(aiAlt(v))?` · backup: ${AINAME[aiAlt(v)]}`:''}`:v=='local'?'Not set up yet':'No key yet';
-return `<div class="sbar"><button class="x" data-act="sback" aria-label="Back">✕</button><div class="prog"><span style="width:0"></span></div><span class="cnt">${pl(Math.min(QO.count,rangeNums('quiz').filter(has).length),'word')}</span></div>
+return `<div class="sbar"><button class="x" data-act="sback" aria-label="Back">✕</button><div class="prog"><span style="width:0"></span></div><span class="cnt">${pl(Math.min(SO.count,rangeNums('write').filter(has).length),'word')}</span></div>
 <article class="card q"><p class="qk">Write sentences</p><p class="qs">Which AI should check your sentences?</p>
 <div class="opts">${ch.map(([v,l],i)=>`<button class="opt${p==v?' right':''}" data-act="aiprov" data-v="${v}"><kbd>${bn(i+1)}</kbd><span>${l}<small class="optnote">${esc(note(v))}</small></span></button>`).join('')}</div>
 ${p&&!aiReady(p)?`${aiKeyBox(p,'','Save key')}
@@ -458,7 +467,7 @@ return `<div class="slast"><p class="qk">Last time (${sdate(e.d)}): ${e.ok?'righ
 const SVF={fix:'To fix',right:'Right',all:'All'};
 function vSents(p){const f=SVF[p]?p:'fix',L=(S.sent||[]).slice().reverse(),cnt={fix:L.filter(toFix).length,right:L.filter(e=>e.ok).length,all:L.length};
 const ls=L.filter(e=>f=='all'||(f=='fix'?toFix(e):e.ok)),fixNs=[...new Set(L.filter(toFix).map(e=>e.n))];
-return `<a class="backlink" href="#/quiz">← Quiz</a><h1 class="title">My sentences</h1>
+return `<a class="backlink" href="#/write">← Sentences</a><h1 class="title">My sentences</h1>
 <p class="lead">Every sentence you marked right or wrong in “Write sentences”, newest first, with what was wrong and the corrected version. Tap “Got it” when you have learnt a mistake.</p>
 <div class="days filt">${Object.entries(SVF).map(([k,l])=>`<a class="chip${f==k?' on':''}" href="#/sent/${k}">${l} <small>${cnt[k]}</small></a>`).join('')}</div>
 ${f=='fix'&&fixNs.length?`<div class="startbar"><p>${pl(fixNs.length,'word')} to fix</p><button class="go" data-act="sredo">Write these again</button></div>`:''}
@@ -627,7 +636,7 @@ switch(A.act){
 case'say':say(A.w);return;
 case'find':find(A.w);return;
 case'star':{const n=+A.n,i=S.star.indexOf(n);i>=0?S.star.splice(i,1):S.star.push(n);S.ct=Date.now();save();break}
-case'rb':{const w=+A.b;setRange(A.k,w,A.k=='quiz'?revDay(w):(w-1)*7+1);RG[A.k].custom=false;break}
+case'rb':{const w=+A.b;setRange(A.k,w,A.k=='learn'?(w-1)*7+1:revDay(w));RG[A.k].custom=false;break}
 case'rd':setRange(A.k,RG[A.k].w,+A.d);RG[A.k].custom=false;break;
 case'rc':readNums(A.k);break;
 case'today':startToday();break;
@@ -639,6 +648,7 @@ case'quit':if(s.i>0&&s.i<s.q.length&&!confirm('Stop now? What you have done so f
 case'done':SES=null;break;
 case'check':{const ns=SES.seen;SES=null;startQuiz(makeQuiz(ns,Math.min(20,Math.max(5,ns.length*2)),true),{ns});break}
 case'qc':QO.count=+A.c;break;
+case'sc':SO.count=+A.c;break;
 case'qw':QO.weak=!QO.weak;break;
 case'qcl':QO.close=!QO.close;break;
 case'qfm':QO.fam=!QO.fam;break;
@@ -650,7 +660,7 @@ case'next':z.i++;z.pick=null;scrollTo(0,0);break;
 case'qquit':if(z.i>0&&z.i<z.items.length&&!confirm('Stop the quiz?'))return;QZ=null;break;
 case'qdone':QZ=null;break;
 case'sent':SPICK=true;AIM.list=null;AIM.msg='';scrollTo(0,0);break;
-case'sgo':SPICK=false;aiWarm();startSent(rangeNums('quiz'));break;
+case'sgo':SPICK=false;aiWarm();startSent(rangeNums('write'));break;
 case'sback':SPICK=false;break;
 case'scheck':checkSent();return;
 case'sai':aiSent();return;
@@ -694,7 +704,7 @@ document.addEventListener('input',e=>{if(e.target.id=='stext'&&ST){const had=!!S
 const click0=s=>{const b=$(s);if(b&&!b.disabled)b.click()};
 document.addEventListener('keydown',e=>{
 if(e.target.tagName=='TEXTAREA'){if(e.key=='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();click0('[data-act=scheck]')}else if(e.key=='Escape')e.target.blur();return}
-if(e.target.tagName=='INPUT'){if(e.key=='Enter'&&e.target.id=='aikey'){e.preventDefault();click0('[data-act=aimodels]');return}if(e.key=='Enter'&&/^(learn|quiz)[az]$/.test(e.target.id)){readNums(e.target.id.slice(0,-1));render()}return}
+if(e.target.tagName=='INPUT'){if(e.key=='Enter'&&e.target.id=='aikey'){e.preventDefault();click0('[data-act=aimodels]');return}if(e.key=='Enter'&&/^(learn|quiz|write)[az]$/.test(e.target.id)){readNums(e.target.id.slice(0,-1));render()}return}
 if(e.ctrlKey||e.metaKey||e.altKey)return;
 const click=s=>{const b=$(s);if(b){e.preventDefault();b.click();return true}return false};
 const k=e.key.replace(/[০-৯]/g,c=>BN.indexOf(c));
