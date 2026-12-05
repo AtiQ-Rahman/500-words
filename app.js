@@ -206,6 +206,8 @@ ${has(n)?`<div class="state"><span>${LEVEL[level(n)]}${r?`, next review ${r.due<
 ${sentOf(n).length?`<section class="wsents"><h2 class="sub">Your sentences</h2><div class="sents">${sentOf(n).map(e=>sentHtml(e)).join('')}</div></section>`:''}`}
 
 // the backup line in Settings: on/off when both keys are there, otherwise how to add the second key
+const README='https://github.com/AtiQ-Rahman/500-words#local-ai-ollama';
+const msgH=t=>esc(t).replace('See the README.',`<a href="${README}" target="_blank" rel="noopener">Open the setup steps</a>.`);
 const aiKeyBox=(p,v,btn)=>p=='local'?`<div class="aiset"><input id="aikey" type="text" autocomplete="off" spellcheck="false" placeholder="${OLLDEF}" value="${esc(AIS.keys.local||OLLDEF)}"><button class="ghost sm" data-act="aimodels">Connect &amp; load models</button></div>`
 :`<div class="aiset"><input id="aikey" type="password" autocomplete="off" placeholder="Paste your ${AINAME[p]} API key" value="${esc(v)}"><button class="ghost sm" data-act="aimodels">${btn}</button></div>`;
 const aiHelp=p=>p=='local'?'Install Ollama on this computer and pull a model (for example: ollama pull qwen3:4b), then Connect. See the README.':p=='gemini'?'Get one free at aistudio.google.com (API keys).':'Get one free at console.groq.com/keys.';
@@ -220,9 +222,9 @@ ${vSync()}
 <section class="set"><h2>Theme</h2><div class="days">${th.map(([v,l])=>`<button class="chip${S.theme==v?' on':''}" data-act="theme" data-v="${v}">${l}</button>`).join('')}</div></section>
 <section class="set"><h2>AI check for your sentences</h2><p>With a free API key the sentence test also checks the meaning and whether it sounds natural. Google AI Studio (aistudio.google.com) and GroqCloud (console.groq.com) give keys free, no card. Each key is saved in this browser only (not in the progress file), so you paste it once. Local AI runs a free model on this computer with Ollama: no key and no limits, but slower, and only on a computer that has it. The one you choose here is the main AI; another one that is set up is the backup.</p>
 <div class="days">${[['','Off'],['gemini','Google Gemini'],['groq','Groq'],['local','Local AI (Ollama)']].map(([v,l])=>`<button class="chip${(AI.prov||'')==v?' on':''}" data-act="aiprov" data-v="${v}">${l}</button>`).join('')}</div>
-${AI.prov?`${aiKeyBox(AI.prov,AI.key||'','Save &amp; load models')}${AI.prov=='local'&&!AI.model?`<p class="aimsg">${aiHelp('local')}</p>`:''}
+${AI.prov?`${aiKeyBox(AI.prov,AI.key||'','Save &amp; load models')}${AI.prov=='local'&&!AI.model?`<p class="aimsg">${msgH(aiHelp('local'))}</p>`:''}
 ${AIM.list?`<label class="aimodel">Model <select id="aimodel">${AIM.list.map(m=>`<option${m==AI.model?' selected':''}>${esc(m)}</option>`).join('')}</select></label>`:AI.model?`<p class="aimodel">Model: <b>${esc(AI.model)}</b></p>`:''}
-${aiQ(AI.prov,aiBack())}${AIM.msg?`<p class="aimsg">${esc(AIM.msg)}</p>`:''}${aiOn()?`<button class="ghost sm" data-act="aitest">Test it</button>`:''}${vBackup()}`:''}</section>
+${aiQ(AI.prov,aiBack())}${AIM.msg?`<p class="aimsg">${msgH(AIM.msg)}</p>`:''}${aiOn()?`<button class="ghost sm" data-act="aitest">Test it</button>`:''}${vBackup()}`:''}</section>
 <section class="set"><h2>Move your progress to another device</h2><p>Progress is kept in this browser. Save it to a file and open that file on the other device.</p><div class="days"><button class="ghost" data-act="export">Save to file</button><button class="ghost" data-act="import">Load from file</button></div></section>
 <section class="set"><h2>Start over</h2><p>This erases the record of every word you have studied.</p><button class="ghost danger" data-act="reset">Erase progress</button></section>`}
 
@@ -262,7 +264,7 @@ const AINAME={gemini:'Google Gemini',groq:'Groq',local:'Local AI'},PROVS=['gemin
 const aiReady=p=>!!(p&&AIS.models[p]&&(p=='local'||AIS.keys[p]));
 const aiOn=()=>aiReady(AI.prov);
 const OLLDEF='http://localhost:11434',OLL=()=>(AIS.keys.local||OLLDEF).trim().replace(/\/+$/,'');
-const ollNo=()=>aiErr(`Could not reach Ollama at ${OLL()}. Is it running? The browser must also let this site reach this computer: click the icon left of the address (or in the app window's title bar) → Site settings → “Apps on device” (in some versions “Local network access” or “Localhost access”) → Allow, then reload. See the README.`,1);
+const ollNo=()=>aiErr(`Could not reach Ollama at ${OLL()}. Is it running? The browser must also allow this site “Apps on device” (steps 2 and 3 of the setup). See the README.`,1);
 const GEM='https://generativelanguage.googleapis.com/v1beta/',GROQ='https://api.groq.com/openai/v1/';
 async function aiModels(){if(AI.prov=='local'){let r;try{r=await fetch(OLL()+'/api/tags')}catch(e){throw ollNo()}
 if(!r.ok)throw new Error('Ollama answered with error '+r.status);const j=await r.json();
@@ -384,7 +386,7 @@ return `<div class="sbar"><button class="x" data-act="sback" aria-label="Back">�
 <article class="card q"><p class="qk">Write sentences</p><p class="qs">Which AI should check your sentences?</p>
 <div class="opts">${ch.map(([v,l],i)=>`<button class="opt${p==v?' right':''}" data-act="aiprov" data-v="${v}"><kbd>${bn(i+1)}</kbd><span>${l}<small class="optnote">${esc(note(v))}</small></span></button>`).join('')}</div>
 ${p&&!aiReady(p)?`${aiKeyBox(p,'','Save key')}
-<p class="aimsg">${esc(AIM.msg||aiHelp(p))}</p>`:AIM.msg?`<p class="aimsg">${esc(AIM.msg)}</p>`:''}
+<p class="aimsg">${msgH(AIM.msg||aiHelp(p))}</p>`:AIM.msg?`<p class="aimsg">${msgH(AIM.msg)}</p>`:''}
 ${p&&aiReady(p)?`${aiQ(p,aiBack())}<p class="aimsg"><a href="#/settings">Change the ${p=='local'?'model':'key or model'} in Settings</a></p>`:''}</article>
 <div class="actions"><button class="go wide" data-act="sgo"${ok?'':' disabled'}>Start writing</button><p class="keys">Keys: 1–4, Enter</p></div>`}
 function vSentRun(){const z=ST,T=z.ns.length;if(z.i>=T)return vSentEnd();const n=z.ns[z.i],d=D(n),w=VWL[n-1],r=z.res,t=z.text.trim();
@@ -396,7 +398,7 @@ ${g=='wait'?'<p class="tip">Checking grammar…</p>':g=='off'?'<p class="tip">Gr
 <div class="model"><p class="qk">Examples from the book: does your sentence use it like these?</p><p><b>${esc(w)}</b>: ${esc(d.bn)}</p><p class="ex">${mark(d.ex,w)}</p><p class="tip">${esc(d.exb)}</p>
 ${bookEx(n).map(x=>`<p class="ex more">${mark(x,w)}</p>`).join('')}
 <div class="aibar"><button class="ghost sm" data-act="sgoogle">Ask Google</button>${aiOn()?`<button class="ghost sm" data-act="sai">${r.aj?'Ask AI again':'Ask AI'}</button>${r.aj&&!r.aj2&&r.ai2!='…'&&aiReady(aiAlt(r.aj.by))?`<button class="ghost sm" data-act="sai2">Ask ${AINAME[aiAlt(r.aj.by)]} too</button>`:''}`:hasAI()?`<button class="ghost sm" data-act="sai">Ask Chrome AI</button>`:`<a class="ghost sm" href="#/settings">Set up AI check</a>`}</div>
-${r.ai?`<p class="ai">${r.ai=='…'?'AI is checking…':esc(r.ai)}</p>${r.ai!='…'&&!r.aj?aiQ(AI.prov,aiBack()):''}`:''}${r.ai2?`<p class="ai">${r.ai2=='…'?`${AINAME[aiAlt(r.aj.by)]} is checking…`:esc(r.ai2)}</p>`:''}</div>`;
+${r.ai?`<p class="ai">${r.ai=='…'?'AI is checking…':msgH(r.ai)}</p>${r.ai!='…'&&!r.aj?aiQ(AI.prov,aiBack()):''}`:''}${r.ai2?`<p class="ai">${r.ai2=='…'?`${AINAME[aiAlt(r.aj.by)]} is checking…`:esc(r.ai2)}</p>`:''}</div>`;
 if(r.aj){const a=r.aj,b=r.aj2,two=!!b;
 const box=(a,lab)=>`<div class="why aiv ${a.v=='correct'?'ok':'bad'}"><p class="verdict"${a.v=='minor'?' style="color:var(--hard)"':''}>${lab}: ${a.v=='correct'?'✓ Correct and natural':a.v=='minor'?'Almost: small problems':'✗ Not correct'}</p>
 ${a.flags.length?`<p class="flags">${a.flags.map(([l,ok])=>`<span class="${ok?'y':'n'}">${ok?'✓':'✗'} ${l}</span>`).join('')}</p>`:''}<p class="tip">${esc(a.fb)}</p></div>`;

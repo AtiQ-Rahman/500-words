@@ -18,23 +18,38 @@ and its close words (abate / allay / alleviate / mitigate …) side by side with
   an AI also judges the meaning, grammar and how natural it sounds, in Bangla and rewrites your sentence (corrected, or more polished). The examples shown are always the book's own. The key
   stays in the browser (not in the progress file). Without a key: compare with the book's example, or ask Google /
   Chrome's built-in AI. Then mark it right or wrong.
-  **Local AI (Ollama)** checks with a model on your own computer: no key, no limits, works offline, but slower
-  (on a laptop CPU about 10–30 seconds a sentence) and less sharp than the online ones. Set it up once:
-  ```
-  curl -fsSL https://ollama.com/install.sh | sh     # installs Ollama and starts it as a service
-  ollama pull qwen3:4b                              # about 2.5 GB; gemma3:4b is another good choice
-  # let the online app talk to it (the browser blocks it otherwise):
-  sudo mkdir -p /etc/systemd/system/ollama.service.d
-  printf '[Service]\nEnvironment="OLLAMA_ORIGINS=https://atiq-rahman.github.io"\n' | sudo tee /etc/systemd/system/ollama.service.d/origins.conf
-  sudo systemctl daemon-reload && sudo systemctl restart ollama
-  ```
-  Then Settings → AI check → Local AI (Ollama) → Connect. The browser must let the site reach this computer: it asks once (“access other apps and services on this device”);
-  if that was missed or blocked: icon left of the address → Site settings → *Apps on device* → Allow.
+  **Local AI (Ollama)** checks with a model on your own computer; see [Local AI](#local-ai-ollama).
 - **Close words:** the close-word groups. **Word list:** all 500, search by word, number or Bangla meaning.
 - **Google** on a card searches "*word* Bangla meaning with mnemonic" in a small window beside the app.
 
 Progress stays in the browser (localStorage). *Settings → File-এ save করো / File থেকে আনো* moves it to another device.
 Keys: Space shows the meaning, 1-4 rate or pick an answer, Enter goes on, Esc stops.
+
+## Local AI (Ollama)
+
+Checks sentences with a model on your own computer: no key, no limits, works offline, but slower (on a laptop CPU
+about 20 seconds a sentence) and less sharp than the online ones. It answers in English. Set it up once:
+
+1. Install Ollama and a model (it starts as a service):
+   ```
+   curl -fsSL https://ollama.com/install.sh | sh
+   ollama pull qwen3:4b          # about 2.5 GB; gemma3:4b is another good choice
+   ```
+2. Let the online app talk to it:
+   ```
+   sudo mkdir -p /etc/systemd/system/ollama.service.d
+   printf '[Service]\nEnvironment="OLLAMA_ORIGINS=https://atiq-rahman.github.io"\n' | sudo tee /etc/systemd/system/ollama.service.d/origins.conf
+   sudo systemctl daemon-reload && sudo systemctl restart ollama
+   ```
+3. Let the browser reach this computer. Brave and Chrome block a website from calling `localhost` until you allow it
+   (the permission is called **Apps on device**). Open this address in a normal browser tab:
+   ```
+   brave://settings/content/siteDetails?site=https%3A%2F%2Fatiq-rahman.github.io
+   ```
+   (in Chrome: `chrome://settings/content/siteDetails?site=https%3A%2F%2Fatiq-rahman.github.io`),
+   find **Apps on device** (older versions: *Local network access*) and set it to **Allow**. Then close and reopen the app.
+4. In the app: Settings → AI check → Local AI (Ollama) → Connect & load models → Test it.
+
 
 ## Run
 
