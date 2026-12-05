@@ -340,7 +340,7 @@ const aiAlt=p=>!p?'':PROVS.find(q=>q!=p&&aiReady(q))||(p=='gemini'?'groq':'gemin
 const wait=ms=>new Promise(f=>setTimeout(f,ms));
 // Ollama takes a few seconds to load a model; start that when the test starts (it then stays loaded for 30 minutes)
 const aiWarm=()=>{if(AI.prov=='local'&&aiOn())fetch(OLL()+'/api/chat',{method:'POST',body:JSON.stringify({model:mOf('local'),keep_alive:'30m'})}).catch(()=>{})};
-async function aiCall(prompt,p){const u=aiU(p),M=mOf(p),K=AIS.keys[p];let r;
+async function aiCall0(prompt,p){const u=aiU(p),M=mOf(p),K=AIS.keys[p];let r;
 if(p=='local'){try{r=await fetch(OLL()+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({model:M,stream:false,format:'json',think:false,keep_alive:'30m',options:{temperature:.2},messages:[{role:'user',content:prompt}]})})}
 catch(e){throw ollNo()}
@@ -355,6 +355,9 @@ if(!r.ok)throw await aiFail(r,p);const j=await r.json();u.n++;u.out=0;
 if(p=='gemini'){u.tok+=j.usageMetadata?.totalTokenCount||0;saveAI();return((j.candidates||[])[0]?.content?.parts||[]).filter(x=>!x.thought).map(x=>x.text||'').join('')}
 if(p=='or'){if(j.error)throw aiErr(`OpenRouter (${M}): ${j.error.message||'error'}`,1);u.tok+=j.usage?.total_tokens||0;saveAI();return j.choices?.[0]?.message?.content||''}
 groqHead(r);u.tok+=j.usage?.total_tokens||0;saveAI();return j.choices[0].message.content}
+// each AI's usual time for a check (a running average), for the countdown while it checks
+const aiAvg=p=>(AIS.avg||{})[p]||(p=='local'?25000:6000);
+async function aiCall(prompt,p){const t0=Date.now(),x=await aiCall0(prompt,p),a=AIS.avg||(AIS.avg={}),d=Date.now()-t0;a[p]=a[p]?Math.round(a[p]*.7+d*.3):d;saveAI();return x}
 // one service, with a single quiet retry when it is only busy (Gemini's 503 "overloaded" comes and goes within seconds)
 async function aiAsk(prompt,p=AI.prov){try{return await aiCall(prompt,p)}catch(e){if(!/busy/.test(e.message))throw e;await wait(2000);return aiCall(prompt,p)}}
 // en: feedback in English (Local AI: small models write poor Bangla, and a shorter answer comes back sooner on a CPU)
@@ -365,9 +368,10 @@ Judge it. Reply with JSON only, in this shape:
 {"verdict":"correct" | "minor" | "wrong",
  "uses_word":true|false, "meaning_ok":true|false, "grammar_ok":true|false, "natural":true|false,
  "feedback":"${en?'1-2 short sentences in simple English':'2-3 short sentences in simple Bangla (Bengali script; English words may stay in English)'}: what is right or wrong with the use of the word, the grammar and how natural it sounds",
- "better":"the student's sentence rewritten: corrected if it has mistakes, otherwise a more polished, exam-level version of the same idea (still using ${w} or a form of it)"}
+ "better":"the student's sentence rewritten: corrected if it has mistakes, otherwise a more polished, exam-level version of the same idea (it MUST still contain the word ${w} or a form of it; never replace ${w} with another word)",
+ "examples":["2 or 3 new, short, exam-level English sentences that use ${w} (or a form of it) in the same meaning and in a similar pattern to the student's sentence"]}
 "correct" = the word is used in the right meaning and the sentence is grammatical and natural; "minor" = right meaning but small grammar or style problems; "wrong" = the word is missing or used in a wrong meaning, or the sentence makes no sense.`;
-function aiParse(s){const m=String(s).match(/\{[\s\S]*\}/);const o=JSON.parse(m?m[0]:s);return{v:['correct','minor','wrong'].includes(o.verdict)?o.verdict:'minor',fb:String(o.feedback||''),better:String(o.better||''),
+function aiParse(s){const m=String(s).match(/\{[\s\S]*\}/);const o=JSON.parse(m?m[0]:s);return{v:['correct','minor','wrong'].includes(o.verdict)?o.verdict:'minor',fb:String(o.feedback||''),better:String(o.better||''),ex:(Array.isArray(o.examples)?o.examples:[]).filter(x=>typeof x=='string'&&x.trim()).map(x=>x.trim()).slice(0,3),
 flags:[['uses_word','word used'],['meaning_ok','meaning'],['grammar_ok','grammar'],['natural','natural']].filter(([k])=>typeof o[k]=='boolean').map(([k,l])=>[l,o[k]])}}
 
 // ---------- sentence making ----------
@@ -384,11 +388,13 @@ const j=await r.json();if(ST!==z||!z.res)return;z.res.grammar=j.matches.map(m=>(
 catch(e){if(ST!==z||!z.res)return;z.res.grammar='off'}render()}
 const aiErrTxt=e=>e instanceof SyntaxError?'The AI gave an answer the app could not read; try again.':e.message||'The AI check failed.';
 const aiErrOf=(p,e)=>{const t=aiErrTxt(e);return t.includes(AINAME[p])||t.includes(mOf(p))?t:`${AINAME[p]}: ${t}`};
-const aiJudge=async(z,p)=>{const n=z.ns[z.i];return{...aiParse(await aiAsk(sentPrompt(VWL[n-1],D(n),z.text.trim(),p=='local'),p)),by:p}};
+// small models sometimes "correct" a sentence by dropping the word itself: a rewrite or example without the word is thrown away
+const aiJudge=async(z,p)=>{const n=z.ns[z.i],a=aiParse(await aiAsk(sentPrompt(VWL[n-1],D(n),z.text.trim(),p=='local'),p));
+if(a.better&&!usesWord(n,a.better)){a.lost=a.better;a.better=''}a.ex=a.ex.filter(x=>usesWord(n,x));return{...a,by:p}};
 // the main AI checks; if it is busy, out of its limit or offline (or answers in a broken form), the backup checks instead
-async function aiSent(){const z=ST,n=z.ns[z.i],d=D(n),w=VWL[n-1];if(!z.res)return;Object.assign(z.res,{ai:'…',aj:null,aj2:null,ai2:'',note:''});render();
+async function aiSent(){const z=ST,n=z.ns[z.i],d=D(n),w=VWL[n-1];if(!z.res)return;Object.assign(z.res,{ai:'…',aj:null,ops:[],note:'',busy:AI.prov});render();
 if(aiOn()){const m=AI.prov,b=aiBack();let a=null,msg='',note='';
-try{a=await aiJudge(z,m)}catch(e){msg=aiErrOf(m,e);if(b&&(e.swap||e instanceof SyntaxError)){if(ST===z&&z.res){z.res.ai=`${msg} Asking ${AINAME[b]} instead…`;render()}
+try{a=await aiJudge(z,m)}catch(e){msg=aiErrOf(m,e);if(b&&(e.swap||e instanceof SyntaxError)){if(ST===z&&z.res){z.res.ai=`${msg} Asking ${AINAME[b]} instead…`;z.res.busy=b;render()}
 try{a=await aiJudge(z,b);note=`${msg} So ${AINAME[b]} checked it instead.`}catch(e2){msg+=' '+aiErrOf(b,e2)}}}
 if(ST===z&&z.res){if(a){z.res.ai='';z.res.aj=a;z.res.note=note}else z.res.ai=msg}render();return}
 try{if(await LanguageModel.availability()=='unavailable')throw 0;const m=await LanguageModel.create();
@@ -398,19 +404,27 @@ if(ST===z)z.res.ai=a.trim()}catch(e){if(ST===z)z.res.ai='Chrome\'s built-in AI i
 // the fill-in sentence with the word put in, and the learner's own sentences marked right
 const wordSents=n=>{const d=D(n),w=VWL[n-1],out=[d.ex,...bookEx(n)];if(d.fb&&/_{2,}/.test(d.fb))out.push(d.fb.replace(/_{2,}/,w));
 sentOf(n).forEach(e=>{if(e.ok)out.push(e.fix||e.t)});return[...new Set(out.map(x=>x.trim()))]};
-// while an AI checks (Local AI takes ~20 s): a word to revise with at least 3 sentences, changing every 15 seconds, with the seconds waited.
+// while an AI checks: a ring that fills over the AI's usual time, with the seconds waited, and below it a word to
+// revise (meaning, memory trick, 3+ sentences from the book) that changes every 15 seconds; a thin bar shows when.
 // The word stays the same across re-renders (the grammar result arrives meanwhile); a 1-second ticker updates only this box.
-const WAIT={t0:0,n:0,at:0};
+const WAIT={t0:0,n:0,at:0,p:'',pt:0};
 const waitPick=()=>{const cur=ST&&ST.ns[ST.i],ok=x=>has(x)&&x!=cur&&wordSents(x).length>=3,seen=Object.keys(S.w).map(Number).filter(ok),all=seen.length>=5?seen:Array.from({length:N},(_,i)=>i+1).filter(ok);return all[Math.floor(Math.random()*all.length)]};
-const waitIn=()=>{const n=WAIT.n,d=D(n),w=VWL[n-1];return `<p class="wk">While the AI checks, revise a word · <span id="aisec">${Math.round((Date.now()-WAIT.t0)/1000)}</span> s</p>
+const waitNow=()=>{const el=Date.now()-WAIT.pt,ex=aiAvg(WAIT.p);return{f:Math.min(1,el/ex),s:Math.round(el/1000),over:el>ex,txt:el<ex?`usually about ${Math.round(ex/1000)} s · about ${Math.max(1,Math.ceil((ex-el)/1000))} s left`:'taking longer than usual…'}};
+const waitIn=()=>{const n=WAIT.n,d=D(n),w=VWL[n-1];return `<p class="wmk">Meanwhile, revise a word</p><div class="wbar"><span style="animation-delay:-${((Date.now()-WAIT.at)/1000).toFixed(1)}s"></span></div>
 <p class="ww"><b>${esc(w)}</b> <span class="wpos">${esc(d.pos)}</span></p><p class="wbn">${esc(d.bn)}</p>
 <div class="hook"><span class="hk">Memory trick</span><p>${esc(d.mn)}</p></div>${wordSents(n).slice(0,4).map(x=>`<p class="ex">${mark(x,w)}</p>`).join('')}`};
-function waitBox(){if(!WAIT.t0){WAIT.t0=WAIT.at=Date.now();WAIT.n=waitPick()}return WAIT.n?`<div class="await" id="aiwait">${waitIn()}</div>`:''}
-setInterval(()=>{const e=document.getElementById('aiwait');if(!e){WAIT.t0=0;return}
-if(Date.now()-WAIT.at>15000){WAIT.n=waitPick()||WAIT.n;WAIT.at=Date.now();e.innerHTML=waitIn()}else{const c=document.getElementById('aisec');if(c)c.textContent=Math.round((Date.now()-WAIT.t0)/1000)}},1000);
-// a second opinion: the other service checks the same sentence, and both answers show side by side
-async function aiSent2(){const z=ST,r=z.res;if(!r||!r.aj)return;const p=aiAlt(r.aj.by);if(!aiReady(p))return;r.ai2='…';render();
-try{const a=await aiJudge(z,p);if(ST===z&&z.res===r){r.aj2=a;r.ai2=''}}catch(e){if(ST===z&&z.res===r)r.ai2=aiErrOf(p,e)}render()}
+function waitBox(p){if(!WAIT.t0){WAIT.t0=WAIT.at=Date.now();WAIT.n=waitPick()}if(WAIT.p!=p){WAIT.p=p;WAIT.pt=Date.now()}const q=waitNow();
+return `<div class="await" id="aiwait"><div class="wtop"><div class="wring${q.over?' over':''}" id="airing"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="rb" cx="22" cy="22" r="19"/><circle class="rf" cx="22" cy="22" r="19" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${(100-q.f*100).toFixed(1)}"/></svg><b id="aisec">${q.s}</b></div>
+<div><p class="wt">${esc(AINAME[p]||'AI')} is checking your sentence</p><p class="wl" id="ailft">${q.txt}</p></div></div>${WAIT.n?`<div id="aiword">${waitIn()}</div>`:''}</div>`}
+setInterval(()=>{const e=document.getElementById('aiwait');if(!e){WAIT.t0=0;WAIT.p='';return}const q=waitNow(),g=document.getElementById('airing');
+if(g){g.classList.toggle('over',q.over);g.querySelector('.rf').setAttribute('stroke-dashoffset',(100-q.f*100).toFixed(1));g.querySelector('b').textContent=q.s}
+const l=document.getElementById('ailft');if(l)l.textContent=q.txt;
+if(Date.now()-WAIT.at>15000){WAIT.n=waitPick()||WAIT.n;WAIT.at=Date.now();const w=document.getElementById('aiword');if(w)w.innerHTML=waitIn()}},1000);
+// second opinions: any other AI that is set up checks the same sentence (or all of them at once); the answers show one under another
+const aiOthers=r=>r&&r.aj?PROVS.filter(q=>q!=r.aj.by&&aiReady(q)&&!r.ops.some(o=>o.p==q)):[];
+async function aiSent2(p){const z=ST,r=z.res;if(!r||!r.aj)return;if(p=='all'){aiOthers(r).forEach(q=>aiSent2(q));return}
+if(!aiReady(p)||r.ops.some(o=>o.p==p))return;const o={p,st:'…'};r.ops.push(o);render();
+try{o.a=await aiJudge(z,p)}catch(e){o.err=aiErrOf(p,e)}o.st='';if(ST===z&&z.res===r)render()}
 // the word's other examples in its close-word groups (no repeats of the main one)
 const bookEx=n=>{const w=VWL[n-1],seen=new Set([D(n).ex.trim()]),out=[];groupsOf(n).forEach(g=>WD_CONF[g].w.forEach(x=>{if(x.w==w&&!seen.has(x.ex.trim())){seen.add(x.ex.trim());out.push(x.ex)}}));return out};
 function hlText(t,ms){let out='',at=0;[...ms].sort((a,b)=>a.o-b.o).forEach(m=>{if(m.o<at)return;out+=esc(t.slice(at,m.o))+`<span class="gerr">${esc(t.slice(m.o,m.o+m.l))||'&nbsp;'}</span>`;at=m.o+m.l});return out+esc(t.slice(at))}
@@ -432,16 +446,17 @@ ${g=='wait'?'<p class="tip">Checking grammar…</p>':g=='off'?'<p class="tip">Gr
 `<p class="verdict">${pl(g.length,'grammar point')}</p><p class="mine">${hlText(t,g)}</p><ul class="gl">${g.map(m=>`<li>${esc(m.msg)}${m.fix.length?` → <b>${m.fix.map(esc).join(' / ')}</b>`:''}</li>`).join('')}</ul>`}</div>
 <div class="model"><p class="qk">Examples from the book: does your sentence use it like these?</p><p><b>${esc(w)}</b>: ${esc(d.bn)}</p><p class="ex">${mark(d.ex,w)}</p><p class="tip">${esc(d.exb)}</p>
 ${bookEx(n).map(x=>`<p class="ex more">${mark(x,w)}</p>`).join('')}
-<div class="aibar"><button class="ghost sm" data-act="sgoogle">Ask Google</button>${aiOn()?`<button class="ghost sm" data-act="sai">${r.aj?'Ask AI again':'Ask AI'}</button>${r.aj&&!r.aj2&&r.ai2!='…'&&aiReady(aiAlt(r.aj.by))?`<button class="ghost sm" data-act="sai2">Ask ${AINAME[aiAlt(r.aj.by)]} too</button>`:''}`:hasAI()?`<button class="ghost sm" data-act="sai">Ask Chrome AI</button>`:`<a class="ghost sm" href="#/settings">Set up AI check</a>`}</div>
-${r.ai?`<p class="ai">${r.ai=='…'?'AI is checking…':msgH(r.ai)}</p>${r.ai!='…'&&!r.aj?aiQ(AI.prov,aiBack()):''}`:''}${r.ai2?`<p class="ai">${r.ai2=='…'?`${AINAME[aiAlt(r.aj.by)]} is checking…`:esc(r.ai2)}</p>`:''}${r.ai=='…'||r.ai2=='…'?waitBox():''}</div>`;
-if(r.aj){const a=r.aj,b=r.aj2,two=!!b;
+<div class="aibar"><button class="ghost sm" data-act="sgoogle">Ask Google</button>${aiOn()?`<button class="ghost sm" data-act="sai">${r.aj?'Ask AI again':'Ask AI'}</button>${aiOthers(r).map(q=>`<button class="ghost sm" data-act="sai2" data-p="${q}">Ask ${AINAME[q]} too</button>`).join('')}${aiOthers(r).length>1?`<button class="ghost sm" data-act="sai2" data-p="all">Ask all ${aiOthers(r).length}</button>`:''}`:hasAI()?`<button class="ghost sm" data-act="sai">Ask Chrome AI</button>`:`<a class="ghost sm" href="#/settings">Set up AI check</a>`}</div>
+${r.ai&&r.ai!='…'?`<p class="ai">${msgH(r.ai)}</p>${r.ai!='…'&&!r.aj?aiQ(AI.prov,aiBack()):''}`:''}${(r.ops||[]).filter(o=>o.err).map(o=>`<p class="ai">${msgH(o.err)}</p>`).join('')}${r.ai=='…'?waitBox(r.busy):(r.ops||[]).some(o=>o.st)?waitBox((r.ops.find(o=>o.st)||{}).p):''}</div>`;
+if(r.aj){const all=[r.aj,...(r.ops||[]).filter(o=>o.a).map(o=>o.a)],a=r.aj,two=all.length>1;
 const box=(a,lab)=>`<div class="why aiv ${a.v=='correct'?'ok':'bad'}"><p class="verdict"${a.v=='minor'?' style="color:var(--hard)"':''}>${lab}: ${a.v=='correct'?'✓ Correct and natural':a.v=='minor'?'Almost: small problems':'✗ Not correct'}</p>
 ${a.flags.length?`<p class="flags">${a.flags.map(([l,ok])=>`<span class="${ok?'y':'n'}">${ok?'✓':'✗'} ${l}</span>`).join('')}</p>`:''}<p class="tip">${esc(a.fb)}</p></div>`;
-const sug=(a,lab)=>a.better?`<p class="qk">${lab}${a.better.trim()==t?'Your sentence is already good':a.v=='correct'?'Your sentence, a little more polished':'Your sentence, corrected'}</p><p class="better">${mark(a.better,w)}</p>`:'';
-const sb=b&&b.better&&b.better.trim()!=a.better.trim()?sug(b,AINAME[b.by]+': '):'';
-out=`${r.note?`<p class="ainote">${esc(r.note)}</p>`:''}${box(a,two?AINAME[a.by]:'AI')}${two?box(b,AINAME[b.by]+' (second opinion)'):''}
-${two&&a.v!=b.v?`<p class="ainote">The two AIs do not agree. Compare with the book's examples below and decide.</p>`:''}${aiQ(a.by,two?b.by:'')}
-${a.better||sb?`<div class="aisug">${sug(a,two?AINAME[a.by]+': ':'')}${sb}</div>`:''}`+out}}
+const sug=(a,lab)=>a.lost&&!a.better?`<p class="qk">${lab}The AI's rewrite left out “${esc(w)}”, so it is not shown: “${esc(a.lost)}”. Try “Ask AI again” or another AI.</p>`:a.better?`<p class="qk">${lab}${a.better.trim()==t?'Your sentence is already good':a.v=='correct'?'Your sentence, a little more polished':'Your sentence, corrected'}</p><p class="better">${mark(a.better,w)}</p>`:'';
+const seenB=new Set(),sugs=all.filter(x=>x.lost&&!x.better||x.better&&!seenB.has(x.better.trim())&&seenB.add(x.better.trim())).map(x=>sug(x,two?AINAME[x.by]+': ':'')).join('');
+const exs=[...new Set(all.flatMap(x=>x.ex||[]))];
+out=`${r.note?`<p class="ainote">${esc(r.note)}</p>`:''}${all.map((x,i)=>box(x,two?AINAME[x.by]+(i?' (second opinion)':''):'AI')).join('')}
+${two&&new Set(all.map(x=>x.v)).size>1?`<p class="ainote">The AIs do not agree. Compare with the book's examples below and decide.</p>`:''}${aiQ(...all.map(x=>x.by))}
+${sugs?`<div class="aisug">${sugs}</div>`:''}${exs.length?`<div class="aiex"><p class="qk">More sentences like yours (AI)</p>${exs.map(x=>`<p class="ex">${mark(x,w)}</p>`).join('')}</div>`:''}`+out}}
 return `<div class="sbar"><button class="x" data-act="squit" aria-label="Stop">✕</button><div class="prog"><span style="width:${Math.round(z.i/T*100)}%"></span></div><span class="cnt">${z.i+1}/${T}</span></div>
 <article class="card q"><p class="qk">Make a sentence with this word (বাক্য গঠন করো)</p><p class="qw">${esc(w)} ${sayBtn(w)}</p>
 <textarea id="stext" rows="3" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="sentences" placeholder="Write your sentence here…"${r?' readonly':''}>${esc(z.text)}</textarea>${r?'':sentLast(n)}${out}</article>
@@ -475,7 +490,7 @@ return `<div class="se ${e.ok?'ok':toFix(e)?'bad':'got'}"><p class="seh"><span c
 ${e.fix?`<p class="better">→ ${mark(e.fix,w)}</p>`:''}<p class="seb">${toFix(e)?`<button class="ghost sm" data-act="sgot" data-id="${e.id}">Got it</button>`:''}<button class="ghost sm" data-act="sdel" data-id="${e.id}" aria-label="Delete this sentence">Delete</button></p></div>`}
 // the last sentence for this word, shown in the test before writing a new one
 function sentLast(n){const e=sentOf(n)[0];if(!e)return'';const w=VWL[e.n-1];
-return `<div class="slast"><p class="qk">Last time (${sdate(e.d)}): ${e.ok?'right':'wrong'}</p><p>${mark(e.t,w)}</p>${e.fix?`<p class="better">→ ${mark(e.fix,w)}</p>`:''}</div>`}
+return `<details class="slast"><summary>Your last sentence with this word</summary><p class="qk">${sdate(e.d)}: ${e.ok?'right':'wrong'}</p><p>${mark(e.t,w)}</p>${e.fix?`<p class="better">→ ${mark(e.fix,w)}</p>`:''}</details>`}
 const SVF={fix:'To fix',right:'Right',all:'All'};
 function vSents(p){const f=SVF[p]?p:'fix',L=(S.sent||[]).slice().reverse(),cnt={fix:L.filter(toFix).length,right:L.filter(e=>e.ok).length,all:L.length};
 const ls=L.filter(e=>f=='all'||(f=='fix'?toFix(e):e.ok)),fixNs=[...new Set(L.filter(toFix).map(e=>e.n))];
@@ -683,7 +698,7 @@ case'rlater':lsSet(RKEY,today());break;
 case'sin':SY.err='';if(SY.m)SY.m.signIn();else syncLoad().then(m=>m&&m.signIn());break;
 case'sout':if(!confirm('Sign out? Your progress stays on this device; it just stops syncing.'))return;SY.mod&&SY.mod.then(m=>m&&m.signOut());try{localStorage.removeItem(SYKEY)}catch(e){}return;
 case'sredo':{const L=(S.sent||[]).filter(toFix);startSent([...new Set(L.map(e=>e.n))]);break}
-case'sai2':aiSent2();return;
+case'sai2':aiSent2(A.p);return;
 // Google reads only about 32 words of a search, so the ask stays short and the student's sentence comes last
 case'sgoogle':{const w=VWL[ST.ns[ST.i]-1];find(w,`Is "${w}" used correctly here? Fix the grammar but keep the word "${w}" in the corrected sentence: "${ST.text.trim()}"`);return}
 case'sedit':ST.res=null;break;
