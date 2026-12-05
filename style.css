@@ -294,3 +294,4 @@ a.chip{text-decoration:none}.chip small{opacity:.7;margin-left:2px}
 @media (prefers-reduced-motion:reduce){.wbar span,.wring.over .rf{animation:none}.wring .rf{transition:none}}
 .aibar .asked{border-color:var(--pri);color:var(--pri)}
 .aipart .aibar{margin:12px 0 4px}
+.qsent{margin-top:28px;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--paper);text-align:left}.qsent .big{margin:0;font-weight:600}.qsent .big small{color:var(--mute);font-weight:400}.qsent p{margin:4px 0 0}.qsent .endbtns{margin-top:12px}

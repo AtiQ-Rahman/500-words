@@ -128,7 +128,7 @@ return `<div class="picker">
 function rangeNums(k){const r=RG[k];let a=Math.max(1,Math.min(r.a,r.z)),z=Math.min(N,Math.max(r.a,r.z));const out=[];for(let n=a;n<=z;n++)out.push(n);return out}
 
 // ---------- views ----------
-let SES=null,QZ=null,ST=null,SPICK=false,IX={q:'',f:'all'};
+let SES=null,QZ=null,ST=null,SPICK=false,SNS=null,IX={q:'',f:'all'};
 const NAV=[['today','Today','<path d="M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4"/><circle cx="12" cy="12" r="4"/>'],
 ['learn','Learn','<path d="M4 5h11a3 3 0 0 1 3 3v12H7a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 13h4"/>'],
 ['quiz','Quiz','<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/>'],
@@ -365,7 +365,7 @@ Judge it. Reply with JSON only, in this shape:
  "uses_word":true|false, "meaning_ok":true|false, "grammar_ok":true|false, "natural":true|false,
  "feedback":"${en?'1-2 short sentences in simple English':'2-3 short sentences in simple Bangla (Bengali script; English words may stay in English)'}: what is right or wrong with the use of the word, the grammar and how natural it sounds",
  "better":"the student's sentence rewritten: corrected if it has mistakes, otherwise a more polished, exam-level version of the same idea (it MUST still contain the word ${w} or a form of it; never replace ${w} with another word)",
- "examples":["2 English sentences that stay close to the student's sentence: the same structure and the same kind of situation, with only one or two details changed (who, what, where), each using ${w} (or a form of it) in the same meaning. For example, if a student practising 'frugal' wrote 'My father is frugal with money.', good ones are 'My mother is frugal with electricity.' and 'Our teacher is frugal with paper.'"]}
+ "examples":["2 English sentences on the same grammar pattern as the student's sentence, each with a different subject AND a different situation, so each one shows a new use of ${w} (or a form of it) in the same meaning. Do not just swap one word. For example, if a student practising 'frugal' wrote 'My father is frugal with money.', good ones are 'The hostel students are frugal with food at the end of the month.' and 'Our school was frugal with paper during the exam season.'"]}
 "correct" = the word is used in the right meaning and the sentence is grammatical and natural; "minor" = right meaning but small grammar or style problems; "wrong" = the word is missing or used in a wrong meaning, or the sentence makes no sense.`;
 function aiParse(s){const m=String(s).match(/\{[\s\S]*\}/);const o=JSON.parse(m?m[0]:s);return{v:['correct','minor','wrong'].includes(o.verdict)?o.verdict:'minor',fb:String(o.feedback||''),better:String(o.better||''),ex:(Array.isArray(o.examples)?o.examples:[]).filter(x=>typeof x=='string'&&x.trim()).map(x=>x.trim()).slice(0,2),
 flags:[['uses_word','word used'],['meaning_ok','meaning'],['grammar_ok','grammar'],['natural','natural']].filter(([k])=>typeof o[k]=='boolean').map(([k,l])=>[l,o[k]])}}
@@ -377,7 +377,7 @@ flags:[['uses_word','word used'],['meaning_ok','meaning'],['grammar_ok','grammar
 const hasAI=()=>typeof LanguageModel!='undefined';
 const stemOf=w=>w.replace(/(e|y)$/,'').slice(0,Math.max(4,Math.min(w.length-1,6)));
 const usesWord=(n,t)=>{const ws=t.toLowerCase().match(/[a-z-]+/g)||[];return family(n).some(x=>[x.w,...x.alt].some(f=>{const st=stemOf(f);return ws.some(y=>y.startsWith(st))}))};
-function startSent(from){const ns=shuffle(from.filter(has)).slice(0,SO.count);if(!ns.length){toast('No words in this part');return}ST={ns,from,i:0,text:'',res:null,ok:0,bad:[]};scrollTo(0,0)}
+function startSent(from,max=SO.count){const ns=shuffle(from.filter(has)).slice(0,max);if(!ns.length){toast('No words in this part');return}ST={ns,from,i:0,text:'',res:null,ok:0,bad:[]};scrollTo(0,0)}
 async function checkSent(){const z=ST,t=z.text.trim(),n=z.ns[z.i];if(!t)return;z.res={grammar:'wait',has:usesWord(n,t)};render();if(aiOn())aiSent();
 try{const r=await fetch('https://api.languagetool.org/v2/check',{method:'POST',body:new URLSearchParams({text:t,language:'en-US'})});if(!r.ok)throw 0;
 const j=await r.json();if(ST!==z||!z.res)return;z.res.grammar=j.matches.map(m=>({o:m.offset,l:m.length,msg:m.message,fix:m.replacements.slice(0,3).map(x=>x.value)}))}
@@ -436,7 +436,7 @@ function hlText(t,ms){let out='',at=0;[...ms].sort((a,b)=>a.o-b.o).forEach(m=>{i
 // before the test: which AI checks the sentences (or none); a missing key can be pasted right here
 function vSentPick(){const ch=[['gemini',AINAME.gemini],['groq',AINAME.groq],['or',AINAME.or],['local','Local AI (Ollama, this computer)'],['','No AI']],p=AI.prov,ok=!p||aiReady(p);
 const note=v=>!v?'Grammar check and the book\'s examples only':aiReady(v)?`${v=='local'?'Set up':'Key saved'} · ${AIS.models[v]}`:v=='local'?'Not set up yet':'No key yet';
-return `<div class="sbar"><button class="x" data-act="sback" aria-label="Back">✕</button><div class="prog"><span style="width:0"></span></div><span class="cnt">${pl(Math.min(SO.count,rangeNums('write').filter(has).length),'word')}</span></div>
+return `<div class="sbar"><button class="x" data-act="sback" aria-label="Back">✕</button><div class="prog"><span style="width:0"></span></div><span class="cnt">${pl(SNS?SNS.length:Math.min(SO.count,rangeNums('write').filter(has).length),'word')}</span></div>
 <article class="card q"><p class="qk">Write sentences</p><p class="qs">Which AI should check your sentences?</p>
 <div class="opts">${ch.map(([v,l],i)=>`<button class="opt${p==v?' right':''}" data-act="aiprov" data-v="${v}"><kbd>${bn(i+1)}</kbd><span>${l}<small class="optnote">${esc(note(v))}</small></span></button>`).join('')}</div>
 ${p&&!aiReady(p)?`${aiKeyBox(p,'','Save key')}
@@ -458,7 +458,8 @@ const box=(a,lab)=>`<div class="why aiv ${a.v=='correct'?'ok':'bad'}"><p class="
 ${a.flags.length?`<p class="flags">${a.flags.map(([l,ok])=>`<span class="${ok?'y':'n'}">${ok?'✓':'✗'} ${l}</span>`).join('')}</p>`:''}<p class="tip">${esc(a.fb)}</p></div>`;
 const sug=(a,lab)=>a.lost&&!a.better?`<p class="qk">${lab}The AI's rewrite left out “${esc(w)}”, so it is not shown: “${esc(a.lost)}”. Try “Ask AI again” or another AI.</p>`:a.better?`<p class="qk">${lab}${a.better.trim()==t?'Your sentence is already good':a.v=='correct'?'Your sentence, a little more polished':'Your sentence, corrected'}</p><p class="better">${mark(a.better,w)}</p>`:'';
 const seenB=new Set(),sugs=all.filter(x=>x.lost&&!x.better||x.better&&!seenB.has(x.better.trim())&&seenB.add(x.better.trim())).map(x=>sug(x,two?AINAME[x.by]+': ':'')).join('');
-const exs=[...new Set(all.flatMap(x=>x.ex||[]))].slice(0,2);
+const wset=x=>new Set(x.toLowerCase().match(/[a-z']+/g)||[]),near=(a,b)=>{const A=wset(a),B=wset(b),c=[...A].filter(x=>B.has(x)).length;return c/Math.max(1,Math.min(A.size,B.size))>.7};
+const exs=all.flatMap(x=>x.ex||[]).reduce((o,x)=>(o.length<2&&!near(x,t)&&!o.some(y=>near(x,y))&&o.push(x),o),[]);
 aiOut=`${r.note?`<p class="ainote">${esc(r.note)}</p>`:''}${all.map((x,i)=>box(x,two?AINAME[x.by]+(i?' (second opinion)':''):'AI')).join('')}
 ${two&&new Set(all.map(x=>x.v)).size>1?`<p class="ainote">The AIs do not agree. Compare with the book's examples below and decide.</p>`:''}${aiQ(...all.map(x=>x.by))}
 ${sugs?`<div class="aisug">${sugs}</div>`:''}${exs.length?`<div class="aiex"><p class="qk">More sentences like yours (AI)</p>${exs.map(x=>`<p class="ex">${mark(x,w)}</p>`).join('')}</div>`:''}`}
@@ -656,11 +657,13 @@ return `<div class="sbar"><button class="x" data-act="qquit" aria-label="Stop">�
 <div class="opts${it.kind=='wb'||it.kind=='ps'?' bnopts':''}">${it.opts.map((o,i)=>{const c=!ans?'':o==it.ans?' right':i==z.pick?' wrong':' dim';return `<button class="opt${c}" data-act="pick" data-i="${i}"${ans?' disabled':''}><kbd>${bn(i+1)}</kbd><span>${esc(o)}</span></button>`}).join('')}</div>
 ${ans?`<div class="why ${ok?'ok':'bad'}"><p class="verdict">${ok?'Right':'Not quite'}</p><p>${why}</p></div>`:''}</article>
 <div class="actions">${ans?`<button class="go wide" data-act="next">${z.i+1<T?'Next question':'See result'}</button><p class="keys">Key: Enter</p>`:`<p class="keys">Keys: 1–${it.opts.length}</p>`}</div>`}
-function vQuizEnd(){const z=QZ,T=z.items.length,pct=Math.round(z.right/T*100),wn=[...new Set(z.wrong.filter(has))];
+function vQuizEnd(){const z=QZ,T=z.items.length,pct=Math.round(z.right/T*100),wn=[...new Set(z.wrong.filter(has))],qn=[...new Set(z.items.map(it=>it.n).filter(x=>x&&has(x)))];
 return `<div class="end"><p class="score"><b>${bn(z.right)}</b>/${bn(T)}</p><h1 class="title">${pct>=80?'Excellent':pct>=50?'Good going':'Have another look'}</h1>
 <p class="lead">${wn.length?`The ${pl(wn.length,'word')} you missed come back in today's review.`:'All correct.'}</p>
 ${wn.length?`<div class="list">${wn.map(n=>`<a class="li" href="#/w/${n}"><span class="num">${bn(n)}</span><b>${esc(VWL[n-1])}</b><span class="m">${esc(D(n).bn)}</span></a>`).join('')}</div>`:''}
-<div class="endbtns"><button class="ghost" data-act="qdone">Done</button>${wn.length?`<button class="ghost" data-act="qwrong">Quiz the missed ones</button>`:''}<button class="go" data-act="qagain">New quiz</button></div></div>`}
+<div class="endbtns"><button class="ghost" data-act="qdone">Done</button>${wn.length?`<button class="ghost" data-act="qwrong">Quiz the missed ones</button>`:''}<button class="go" data-act="qagain">New quiz</button></div>
+${qn.length?`<div class="qsent"><p class="big">Practise sentences with these words? <small>(বাক্য গঠন)</small></p><p>Write your own sentence with each word; the AI checks it.</p>
+<div class="endbtns">${wn.length?`<button class="go" data-act="qsent" data-w="miss">The ${pl(wn.length,'missed word')}</button>`:''}<button class="${wn.length?'ghost':'go'}" data-act="qsent" data-w="all">All ${pl(qn.length,'word')} of this quiz</button></div></div>`:''}</div>`}
 
 // ---------- actions ----------
 function readNums(k){const a=$('#'+k+'a'),z=$('#'+k+'z');if(!a)return;const r=RG[k];r.a=Math.min(N,Math.max(1,toInt(a.value)||1));r.z=Math.min(N,Math.max(1,toInt(z.value)||r.a));r.d=-1;r.custom=true}
@@ -693,8 +696,9 @@ case'next':z.i++;z.pick=null;scrollTo(0,0);break;
 case'qquit':if(z.i>0&&z.i<z.items.length&&!confirm('Stop the quiz?'))return;QZ=null;break;
 case'qdone':QZ=null;break;
 case'sent':SPICK=true;AIM.list=null;AIM.msg='';scrollTo(0,0);break;
-case'sgo':SPICK=false;aiWarm();startSent(rangeNums('write'));break;
-case'sback':SPICK=false;break;
+case'sgo':SPICK=false;aiWarm();if(SNS)startSent(SNS,SNS.length);else startSent(rangeNums('write'));SNS=null;break;
+case'sback':SPICK=false;SNS=null;break;
+case'qsent':{const ns=A.w=='miss'?[...new Set(z.wrong.filter(has))]:[...new Set(z.items.map(it=>it.n).filter(x=>x&&has(x)))];QZ=null;SNS=ns;SPICK=true;AIM.list=null;AIM.msg='';scrollTo(0,0);break}
 case'scheck':checkSent();return;
 case'sai':aiSent();return;
 case'sgot':{const e=(S.sent||[]).find(x=>x.id==A.id);if(e){e.got=1;save()}break}
