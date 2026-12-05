@@ -14,18 +14,44 @@ and its close words (abate / allay / alleviate / mitigate …) side by side with
   questions, word-family questions (*abate* is which part of speech? what is its noun? → *abatement*). Wrong answers come back in today's review.
 - **Sentences** (its own page in the menu): make your own sentence with each word. It checks that the word (or a form
   of it) is there and checks grammar and spelling with LanguageTool's free public API (online; about 20 checks a minute).
-  With a free API key (Settings → AI check: Google Gemini from aistudio.google.com, or Groq from console.groq.com)
+  With a free API key (Settings → AI check: Google Gemini, Groq or OpenRouter; see [getting a key](#ai-check-getting-a-key))
   an AI also judges the meaning, grammar and how natural it sounds, in Bangla and rewrites your sentence (corrected, or more polished). The examples shown are always the book's own. The key
   stays in the browser (not in the progress file). Without a key: compare with the book's example, or ask Google /
   Chrome's built-in AI. Then mark it right or wrong.
   **Local AI (Ollama)** checks with a model on your own computer; see [Local AI](#local-ai-ollama).
+  While an AI checks, the app shows a word to revise: meaning, memory trick and 3+ sentences from the book.
 - **Close words:** the close-word groups. **Word list:** all 500, search by word, number or Bangla meaning.
 - **Google** on a card searches "*word* Bangla meaning with mnemonic" in a small window beside the app.
 
 Progress stays in the browser (localStorage). *Settings → File-এ save করো / File থেকে আনো* moves it to another device.
 Keys: Space shows the meaning, 1-4 rate or pick an answer, Enter goes on, Esc stops.
 
-## Local AI (Ollama)
+## AI check: getting a key
+
+All four are free. Gemini and Groq ask for no card, and OpenRouter's free models need no payment. Paste the key in **Settings → AI check** (or on the screen before the
+sentence test), tap **Save & load models**, then **Test it**. Keys stay in this browser only. Set up two or more:
+the first is the main AI, the next one steps in when it is busy or out of its daily limit.
+
+| AI | Free limit | Get the key |
+|---|---|---|
+| **Google Gemini** | a few hundred checks a day (flash-lite) | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
+| **Groq** | depends on the model (often 1,000 a day); the app shows what is left | [console.groq.com/keys](https://console.groq.com/keys) |
+| **OpenRouter** | 50 a day for all free models together (1,000 after a one-time $10 top-up) | [openrouter.ai/keys](https://openrouter.ai/keys) |
+| **Local AI (Ollama)** | none; slower, English answers | see [below](#local-ai-ollama) |
+
+- **Gemini:** open the link, sign in with Google, **Create API key** → copy it.
+- **Groq:** open the link, sign up (Google, GitHub or email), **Create API Key** → give it a name → copy it
+  (it is shown only once).
+- **OpenRouter:** open [openrouter.ai](https://openrouter.ai), **Sign in** (Google, GitHub or email), then
+  [Keys](https://openrouter.ai/keys) → **Create Key** → copy it (shown only once). The app lists only the free
+  models (`:free`) and picks Gemma 4 31B. If a check says your privacy settings block free models, allow them at
+  [openrouter.ai/settings/privacy](https://openrouter.ai/settings/privacy).
+
+![Settings → AI check](docs/img/settings-ai.png)
+
+![Choosing the AI before the sentence test](docs/img/pick-ai.png)
+
+### Local AI (Ollama)
 
 Checks sentences with a model on your own computer: no key, no limits, works offline, but slower (on a laptop CPU
 about 20 seconds a sentence) and less sharp than the online ones. It answers in English. Set it up once:

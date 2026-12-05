@@ -215,11 +215,11 @@ ${has(n)?`<div class="state"><span>${LEVEL[level(n)]}${r?`, next review ${r.due<
 ${sentOf(n).length?`<section class="wsents"><h2 class="sub">Your sentences</h2><div class="sents">${sentOf(n).map(e=>sentHtml(e)).join('')}</div></section>`:''}`}
 
 // the backup line in Settings: on/off when both keys are there, otherwise how to add the second key
-const README='https://github.com/AtiQ-Rahman/500-words#local-ai-ollama';
+const README='https://github.com/AtiQ-Rahman/500-words#ai-check-getting-a-key';
 const msgH=t=>esc(t).replace('See the README.',`<a href="${README}" target="_blank" rel="noopener">Open the setup steps</a>.`);
 const aiKeyBox=(p,v,btn)=>p=='local'?`<div class="aiset"><input id="aikey" type="text" autocomplete="off" spellcheck="false" placeholder="${OLLDEF}" value="${esc(AIS.keys.local||OLLDEF)}"><button class="ghost sm" data-act="aimodels">Connect &amp; load models</button></div>`
 :`<div class="aiset"><input id="aikey" type="password" autocomplete="off" placeholder="Paste your ${AINAME[p]} API key" value="${esc(v)}"><button class="ghost sm" data-act="aimodels">${btn}</button></div>`;
-const aiHelp=p=>p=='local'?'Install Ollama on this computer and pull a model (for example: ollama pull qwen3:4b), then Connect. See the README.':p=='gemini'?'Get one free at aistudio.google.com (API keys).':'Get one free at console.groq.com/keys.';
+const aiHelp=p=>p=='local'?'Install Ollama on this computer and pull a model (for example: ollama pull qwen3:4b), then Connect. See the README.':p=='or'?'Get one free at openrouter.ai/keys (free models cost nothing; 50 checks a day). See the README.':p=='gemini'?'Get one free at aistudio.google.com (API keys).':'Get one free at console.groq.com/keys.';
 function vBackup(){const m=AI.prov,b=aiAlt(m);if(!aiOn())return'';
 if(!aiReady(b))return `<p class="aimsg">Tip: add a ${AINAME[b]} key too (tap ${AINAME[b]} above, paste the key, then tap ${AINAME[m]} again). It then steps in when ${AINAME[m]} is busy or out of its free limit, and can give a second opinion on a sentence.</p>`;
 return `<h3 class="aih">Backup</h3><p class="aimsg">When ${AINAME[m]} ${m=='local'?'is not running or fails':'is busy or out of its free limit'}, ${AINAME[b]} (${esc(mOf(b))}) checks the sentence instead.</p>
@@ -229,8 +229,8 @@ return `<h1 class="title">Settings</h1>
 ${vSync()}
 <section class="set"><h2>New words a day</h2><p>Each day brings this many new words: with 10, Day 1 is #1–10. Days 1–6 of a week are new words, Day 7 revises the whole week. More new words also means more reviews.</p><div class="days">${[5,10,15,20].map(c=>`<button class="chip${S.daily==c?' on':''}" data-act="daily" data-c="${c}">${c}</button>`).join('')}</div></section>
 <section class="set"><h2>Theme</h2><div class="days">${th.map(([v,l])=>`<button class="chip${S.theme==v?' on':''}" data-act="theme" data-v="${v}">${l}</button>`).join('')}</div></section>
-<section class="set"><h2>AI check for your sentences</h2><p>With a free API key the sentence test also checks the meaning and whether it sounds natural. Google AI Studio (aistudio.google.com) and GroqCloud (console.groq.com) give keys free, no card. Each key is saved in this browser only (not in the progress file), so you paste it once. Local AI runs a free model on this computer with Ollama: no key and no limits, but slower, and only on a computer that has it. The one you choose here is the main AI; another one that is set up is the backup.</p>
-<div class="days">${[['','Off'],['gemini','Google Gemini'],['groq','Groq'],['local','Local AI (Ollama)']].map(([v,l])=>`<button class="chip${(AI.prov||'')==v?' on':''}" data-act="aiprov" data-v="${v}">${l}</button>`).join('')}</div>
+<section class="set"><h2>AI check for your sentences</h2><p>With a free API key the sentence test also checks the meaning and whether it sounds natural. Google AI Studio (aistudio.google.com), GroqCloud (console.groq.com) and OpenRouter (openrouter.ai, many free models with one key, 50 checks a day) give keys free, no card. Each key is saved in this browser only (not in the progress file), so you paste it once. Local AI runs a free model on this computer with Ollama: no key and no limits, but slower, and only on a computer that has it. The one you choose here is the main AI; another one that is set up is the backup.</p>
+<div class="days">${[['','Off'],['gemini','Google Gemini'],['groq','Groq'],['or','OpenRouter'],['local','Local AI (Ollama)']].map(([v,l])=>`<button class="chip${(AI.prov||'')==v?' on':''}" data-act="aiprov" data-v="${v}">${l}</button>`).join('')}</div>
 ${AI.prov?`${aiKeyBox(AI.prov,AI.key||'','Save &amp; load models')}${AI.prov=='local'&&!AI.model?`<p class="aimsg">${msgH(aiHelp('local'))}</p>`:''}
 ${AIM.list?`<label class="aimodel">Model <select id="aimodel">${AIM.list.map(m=>`<option${m==AI.model?' selected':''}>${esc(m)}</option>`).join('')}</select></label>`:AI.model?`<p class="aimodel">Model: <b>${esc(AI.model)}</b></p>`:''}
 ${aiQ(AI.prov,aiBack())}${AIM.msg?`<p class="aimsg">${msgH(AIM.msg)}</p>`:''}${aiOn()?`<button class="ghost sm" data-act="aitest">Test it</button>`:''}${vBackup()}`:''}</section>
@@ -269,15 +269,19 @@ get model(){return AIS.models[AIS.prov]||''},set model(v){AIS.models[AIS.prov]=v
 const AIM={list:null,msg:''};
 const saveAI=()=>{try{localStorage.setItem(AIKEY,JSON.stringify(AIS))}catch(e){}};
 // "local" is Ollama on this computer: no key (its slot holds the address) and no limits, but slower, and only where it runs
-const AINAME={gemini:'Google Gemini',groq:'Groq',local:'Local AI'},PROVS=['gemini','groq','local'];
+// "or" is OpenRouter: one key for many models; only its ":free" ones are listed (50 checks a day for all of them together)
+const AINAME={gemini:'Google Gemini',groq:'Groq',or:'OpenRouter',local:'Local AI'},PROVS=['gemini','groq','or','local'];
 const aiReady=p=>!!(p&&AIS.models[p]&&(p=='local'||AIS.keys[p]));
 const aiOn=()=>aiReady(AI.prov);
 const OLLDEF='http://localhost:11434',OLL=()=>(AIS.keys.local||OLLDEF).trim().replace(/\/+$/,'');
 const ollNo=()=>aiErr(`Could not reach Ollama at ${OLL()}. Is it running? The browser must also allow this site “Apps on device” (steps 2 and 3 of the setup). See the README.`,1);
-const GEM='https://generativelanguage.googleapis.com/v1beta/',GROQ='https://api.groq.com/openai/v1/';
+const GEM='https://generativelanguage.googleapis.com/v1beta/',GROQ='https://api.groq.com/openai/v1/',ORT='https://openrouter.ai/api/v1/';
 async function aiModels(){if(AI.prov=='local'){let r;try{r=await fetch(OLL()+'/api/tags')}catch(e){throw ollNo()}
 if(!r.ok)throw new Error('Ollama answered with error '+r.status);const j=await r.json();
 return(j.models||[]).map(m=>m.name).filter(m=>!/embed|minilm|bge-|nomic/i.test(m)).sort()}
+if(AI.prov=='or'){const k=await fetch(ORT+'key',{headers:{Authorization:'Bearer '+AI.key}});if(!k.ok)throw new Error(k.status==401||k.status==403?'The key was not accepted':'Could not reach OpenRouter ('+k.status+')');
+const r=await fetch(ORT+'models');if(!r.ok)throw new Error('Could not reach OpenRouter ('+r.status+')');const j=await r.json();
+return j.data.filter(m=>(m.id.endsWith(':free')||m.id=='openrouter/free')&&(m.architecture?.output_modalities||['text']).includes('text')).map(m=>m.id).sort()}
 const r=AI.prov=='gemini'?await fetch(GEM+'models?pageSize=1000',{headers:{'x-goog-api-key':AI.key}}):await fetch(GROQ+'models',{headers:{Authorization:'Bearer '+AI.key}});
 if(!r.ok)throw new Error(r.status==400||r.status==401||r.status==403?'The key was not accepted':'Could not reach the service ('+r.status+')');const j=await r.json();
 if(AI.prov=='gemini')return j.models.filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/^models\/gemini/.test(m.name)&&!/(embed|tts|image|audio|live|vision|robotics|computer)/.test(m.name)).map(m=>m.name.slice(7));
@@ -286,7 +290,7 @@ return j.data.filter(m=>m.active!==false&&!/(whisper|tts|guard|playai|orpheus|pr
 // Gemini: the newest stable "flash-lite" (its free tier allows hundreds of checks a day; full "flash" only about 20),
 // then "flash"; never preview or exp. The list comes oldest first.
 const gemV=m=>parseFloat((m.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1])||0,newest=l=>l.slice().sort((a,b)=>gemV(b)-gemV(a))[0];
-const aiPick=l=>AI.prov=='local'?(['qwen3','gemma3','qwen2.5','llama3'].map(x=>l.find(m=>m.startsWith(x))).find(Boolean)||l[0]):AI.prov=='gemini'?(newest(l.filter(m=>/^gemini-[\d.]+-flash-lite$/.test(m)))||newest(l.filter(m=>/^gemini-[\d.]+-flash$/.test(m)))||newest(l.filter(m=>/flash/.test(m)))||l[0]):(l.find(m=>/gpt-oss-120b/.test(m))||l.find(m=>/llama-3\.3-70b/.test(m))||l.find(m=>/qwen/.test(m))||l.find(m=>/gpt-oss|llama/.test(m))||l[0]);
+const aiPick=l=>AI.prov=='or'?(['google/gemma-4-31b','nvidia/nemotron-3-ultra','google/gemma','meta-llama/llama','qwen/','deepseek/','openrouter/free'].map(x=>l.find(m=>m.startsWith(x))).find(Boolean)||l[0]):AI.prov=='local'?(['qwen3','gemma3','qwen2.5','llama3'].map(x=>l.find(m=>m.startsWith(x))).find(Boolean)||l[0]):AI.prov=='gemini'?(newest(l.filter(m=>/^gemini-[\d.]+-flash-lite$/.test(m)))||newest(l.filter(m=>/^gemini-[\d.]+-flash$/.test(m)))||newest(l.filter(m=>/flash/.test(m)))||l[0]):(l.find(m=>/gpt-oss-120b/.test(m))||l.find(m=>/llama-3\.3-70b/.test(m))||l.find(m=>/qwen/.test(m))||l.find(m=>/gpt-oss|llama/.test(m))||l[0]);
 // how much of the free limit is left, per service and model. Groq sends the real numbers in its reply headers;
 // Gemini sends nothing, so the app counts its own checks and learns the daily limit from Gemini's "limit reached" reply.
 // The day follows US Pacific time, as both free limits do (Gemini's resets at midnight there).
@@ -306,6 +310,12 @@ if(left==null)return;u.left=left;u.max=num(h('limit-requests'));u.tleft=num(h('r
 // an error that says whether trying the other service makes sense (busy, out of limit, no internet) or not (bad key)
 const aiErr=(msg,swap)=>Object.assign(new Error(msg),{swap});
 async function aiFail(r,p){const g=p=='gemini',other=g?'Groq':'Gemini',M=mOf(p);
+if(p=='or'){let j={};try{j=await r.json()}catch(e){}const msg=String(j.error?.message||''),raw=String(j.error?.metadata?.raw||''),u=aiU(p);
+if(r.status==401||r.status==403)return aiErr(`OpenRouter did not accept the key (error ${r.status}); check Settings.`,0);
+if(r.status==429&&/per-day|per day/i.test(msg)){u.out=1;saveAI();return aiErr(`Today's 50 free OpenRouter checks are used up (all free models share them). Use Gemini or Groq until tomorrow.`,1)}
+if(r.status==429)return aiErr(/upstream|provider/i.test(msg+raw)?`OpenRouter: ${M} is busy right now. Try again soon, or pick another free model in Settings.`:'Too many checks this minute on OpenRouter (20 a minute). Try again in a minute.',1);
+if(/data policy|privacy/i.test(msg))return aiErr('OpenRouter blocks free models with your privacy settings: allow them at openrouter.ai/settings/privacy (see the README).',1);
+return aiErr(`OpenRouter (${M}): ${msg||'error '+r.status}`,1)}
 if(r.status>=500)return aiErr(`${AINAME[p]} is busy right now (error ${r.status}; not a limit). Try again in a little while.`,1);
 if(r.status!=429)return aiErr(r.status==400||r.status==401||r.status==403?`${AINAME[p]} did not accept the key or model (error ${r.status}); check Settings.`:`${AINAME[p]} error ${r.status}`,r.status==404);
 const u=aiU(p),l=aiLim(p);let j={};try{j=await r.json()}catch(e){}
@@ -319,6 +329,7 @@ saveAI();return aiErr(`Too many checks this minute. Try again in ${durTxt(ra||du
 // one short line for the screen: what is left today, and the tokens used
 function aiQuota(p){const u=aiU(p),l=aiLim(p),M=mOf(p),tk=u.tok?` · ${u.tok.toLocaleString()} tokens used today`:'',h=`${AINAME[p]} · ${M}: `;
 if(u.left!=null&&p=='groq')return h+`${u.left.toLocaleString()}${u.max?' of '+u.max.toLocaleString():''} checks left today${u.tleft!=null?` · ${u.tleft.toLocaleString()}${u.tmax?' of '+u.tmax.toLocaleString():''} tokens left this minute`:''}${tk}`;
+if(p=='or'){aiU(p);const all=Object.entries(AIS.use.m).filter(([k])=>k.startsWith('or:')).reduce((a,[,v])=>a+v.n,0);return h+(u.out?'today\'s 50 free checks are used up':`about ${Math.max(0,50-all)} of 50 free checks left today (all free models together)`)+tk}
 if(u.out)return h+`today's free limit is used up (starts again at ${ptReset()})${tk}`;
 if(l.day)return h+`about ${Math.max(0,l.day-u.n)} of ${l.day} checks left today (resets ${ptReset()})${tk}`;
 return h+`${pl(u.n,'check')} today${tk}${p=='gemini'?'. Gemini does not say how many are left; the app learns the daily limit the first time it is reached.':''}`}
@@ -337,11 +348,12 @@ if(!r.ok){let m='';try{m=(await r.json()).error||''}catch(e){}throw aiErr(`Local
 const j=await r.json();u.n++;u.tok+=(j.prompt_eval_count||0)+(j.eval_count||0);saveAI();return j.message?.content||''}
 try{r=p=='gemini'?await fetch(GEM+'models/'+encodeURIComponent(M)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':K},
 body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:.2}})})
-:await fetch(GROQ+'chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+K},
+:await fetch((p=='or'?ORT:GROQ)+'chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+K},
 body:JSON.stringify({model:M,temperature:.2,response_format:{type:'json_object'},messages:[{role:'user',content:prompt}]})})}
 catch(e){throw aiErr(`Could not reach ${AINAME[p]}; check the internet.`,1)}
 if(!r.ok)throw await aiFail(r,p);const j=await r.json();u.n++;u.out=0;
 if(p=='gemini'){u.tok+=j.usageMetadata?.totalTokenCount||0;saveAI();return((j.candidates||[])[0]?.content?.parts||[]).filter(x=>!x.thought).map(x=>x.text||'').join('')}
+if(p=='or'){if(j.error)throw aiErr(`OpenRouter (${M}): ${j.error.message||'error'}`,1);u.tok+=j.usage?.total_tokens||0;saveAI();return j.choices?.[0]?.message?.content||''}
 groqHead(r);u.tok+=j.usage?.total_tokens||0;saveAI();return j.choices[0].message.content}
 // one service, with a single quiet retry when it is only busy (Gemini's 503 "overloaded" comes and goes within seconds)
 async function aiAsk(prompt,p=AI.prov){try{return await aiCall(prompt,p)}catch(e){if(!/busy/.test(e.message))throw e;await wait(2000);return aiCall(prompt,p)}}
@@ -403,7 +415,7 @@ try{const a=await aiJudge(z,p);if(ST===z&&z.res===r){r.aj2=a;r.ai2=''}}catch(e){
 const bookEx=n=>{const w=VWL[n-1],seen=new Set([D(n).ex.trim()]),out=[];groupsOf(n).forEach(g=>WD_CONF[g].w.forEach(x=>{if(x.w==w&&!seen.has(x.ex.trim())){seen.add(x.ex.trim());out.push(x.ex)}}));return out};
 function hlText(t,ms){let out='',at=0;[...ms].sort((a,b)=>a.o-b.o).forEach(m=>{if(m.o<at)return;out+=esc(t.slice(at,m.o))+`<span class="gerr">${esc(t.slice(m.o,m.o+m.l))||'&nbsp;'}</span>`;at=m.o+m.l});return out+esc(t.slice(at))}
 // before the test: which AI checks the sentences (or none); a missing key can be pasted right here
-function vSentPick(){const ch=[['gemini',AINAME.gemini],['groq',AINAME.groq],['local','Local AI (Ollama, this computer)'],['','No AI']],p=AI.prov,ok=!p||aiReady(p);
+function vSentPick(){const ch=[['gemini',AINAME.gemini],['groq',AINAME.groq],['or',AINAME.or],['local','Local AI (Ollama, this computer)'],['','No AI']],p=AI.prov,ok=!p||aiReady(p);
 const note=v=>!v?'Grammar check and the book\'s examples only':aiReady(v)?`${v=='local'?'Set up':'Key saved'} · ${AIS.models[v]}${AIS.backup!==false&&aiReady(aiAlt(v))?` · backup: ${AINAME[aiAlt(v)]}`:''}`:v=='local'?'Not set up yet':'No key yet';
 return `<div class="sbar"><button class="x" data-act="sback" aria-label="Back">✕</button><div class="prog"><span style="width:0"></span></div><span class="cnt">${pl(Math.min(SO.count,rangeNums('write').filter(has).length),'word')}</span></div>
 <article class="card q"><p class="qk">Write sentences</p><p class="qs">Which AI should check your sentences?</p>
@@ -411,7 +423,7 @@ return `<div class="sbar"><button class="x" data-act="sback" aria-label="Back">�
 ${p&&!aiReady(p)?`${aiKeyBox(p,'','Save key')}
 <p class="aimsg">${msgH(AIM.msg||aiHelp(p))}</p>`:AIM.msg?`<p class="aimsg">${msgH(AIM.msg)}</p>`:''}
 ${p&&aiReady(p)?`${aiQ(p,aiBack())}<p class="aimsg"><a href="#/settings">Change the ${p=='local'?'model':'key or model'} in Settings</a></p>`:''}</article>
-<div class="actions"><button class="go wide" data-act="sgo"${ok?'':' disabled'}>Start writing</button><p class="keys">Keys: 1–4, Enter</p></div>`}
+<div class="actions"><button class="go wide" data-act="sgo"${ok?'':' disabled'}>Start writing</button><p class="keys">Keys: 1–5, Enter</p></div>`}
 function vSentRun(){const z=ST,T=z.ns.length;if(z.i>=T)return vSentEnd();const n=z.ns[z.i],d=D(n),w=VWL[n-1],r=z.res,t=z.text.trim();
 let out='';if(r){const g=r.grammar;
 out=`<div class="why ${r.has&&Array.isArray(g)&&!g.length?'ok':Array.isArray(g)&&!g.length&&!r.has?'bad':g=='wait'||g=='off'?'':'bad'}">
@@ -710,7 +722,7 @@ const click=s=>{const b=$(s);if(b){e.preventDefault();b.click();return true}retu
 const k=e.key.replace(/[০-৯]/g,c=>BN.indexOf(c));
 if(SES){if(e.key=='Escape')return click('[data-act=quit]');if(e.key==' '||e.key=='Enter'){if(click('[data-act=show]'))return;if(e.key=='Enter')click('[data-act=rate][data-r=good]');else e.preventDefault();return}
 const r={1:'again',2:'hard',3:'good',4:'easy'}[k];if(r)click(`[data-act=rate][data-r=${r}]`);return}
-if(SPICK){if(e.key=='Escape')return click('[data-act=sback]');if(/^[1-4]$/.test(k))return click(`.opts [data-act=aiprov]:nth-child(${k})`);if(e.key=='Enter')click('[data-act=sgo]:not([disabled])');return}
+if(SPICK){if(e.key=='Escape')return click('[data-act=sback]');if(/^[1-5]$/.test(k))return click(`.opts [data-act=aiprov]:nth-child(${k})`);if(e.key=='Enter')click('[data-act=sgo]:not([disabled])');return}
 if(ST){if(e.key=='Escape')return click('[data-act=squit]');if(ST.res&&e.key=='Enter')click('[data-act=smark].go');return}
 if(QZ){if(e.key=='Escape')return click('[data-act=qquit]');if(/^[1-9]$/.test(k))return click(`[data-act=pick][data-i="${+k-1}"]:not([disabled])`);if(e.key=='Enter')click('[data-act=next]')}});
 window.addEventListener('hashchange',()=>{if(SES||QZ||ST||SPICK){SES=null;QZ=null;ST=null;SPICK=false}render();scrollTo(0,0)});
