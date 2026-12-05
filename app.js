@@ -136,10 +136,12 @@ const NAV=[['today','Today','<path d="M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3l1.
 ['diff','Close words','<path d="M7 4v16M17 4v16M7 8h10M7 16h10"/>'],
 ['words','Word list','<path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3"/>'],
 ['settings','Settings','<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>']];
+// one-word labels for the phone's bottom bar (7 items in about 360 px)
+const NSHORT={write:'Write',diff:'Close',words:'Words',settings:'Settings'};
 function route(){const h=location.hash.replace(/^#\/?/,'').split('/');return{v:h[0]||'today',p:h[1]||''}}
 function render(){applyTheme();const R=route(),focus=!!(SES||QZ||ST||SPICK);document.body.classList.toggle('focus',focus);
 const cur=R.v=='w'?'words':R.v=='sent'?'write':R.v=='progress'?'today':R.v;
-$('#nav').innerHTML=`<a class="brand" href="#/" aria-label="Vocab 500: Today"><img src="icon.svg" alt=""><span>Vocab<b>500</b></span></a>`+NAV.map(([k,l,ic])=>`<a href="#/${k=='today'?'':k}" class="ni${cur==k?' on':''}"${cur==k?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span>${l}</span></a>`).join('');
+$('#nav').innerHTML=`<a class="brand" href="#/" aria-label="Vocab 500: Today"><img src="icon.svg" alt=""><span>Vocab<b>500</b></span></a>`+NAV.map(([k,l,ic])=>`<a href="#/${k=='today'?'':k}" class="ni${cur==k?' on':''}"${cur==k?' aria-current="page"':''} aria-label="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span class="nl">${l}</span><span class="ns" aria-hidden="true">${NSHORT[k]||l}</span></a>`).join('');
 let h;if(wantWelcome()){document.body.classList.add('focus');h=vWelcome()}else if(SES)h=vSession();else if(QZ)h=vQuizRun();else if(ST)h=vSentRun();else if(SPICK)h=vSentPick();else h=({today:vToday,learn:vLearn,quiz:vQuiz,write:vWrite,diff:vDiff,words:vWords,w:vWord,sent:vSents,progress:vProgress,settings:vSettings}[R.v]||vToday)(R.p);
 $('#main').innerHTML=h}
 
@@ -231,7 +233,7 @@ ${vSync()}
 <div class="days">${[['','Off'],['gemini','Google Gemini'],['groq','Groq'],['or','OpenRouter'],['local','Local AI (Ollama)']].map(([v,l])=>`<button class="chip${(AI.prov||'')==v?' on':''}" data-act="aiprov" data-v="${v}">${l}</button>`).join('')}</div>
 ${AI.prov?`${aiKeyBox(AI.prov,AI.key||'','Save &amp; load models')}${AI.prov=='local'&&!AI.model?`<p class="aimsg">${msgH(aiHelp('local'))}</p>`:''}
 ${AIM.list?`<div class="aimodel"><div class="plabel">Model <small>(tap one)</small></div><div class="mlist">${AIM.list.map(m=>`<button class="chip${m==AI.model?' on':''}" data-act="aimodel" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div></div>`:AI.model?`<p class="aimodel">Model: <b>${esc(AI.model)}</b> <button class="linkbtn" data-act="aimodels">change</button></p>`:''}
-${aiQ(AI.prov)}${AIM.msg?`<p class="aimsg">${msgH(AIM.msg)}</p>`:''}${aiOn()?`<button class="ghost sm" data-act="aitest">Test it</button>`:''}${vMore()}`:''}</section>
+${aiQ(AI.prov)}${AIM.msg?`<p class="aimsg">${msgH(AIM.msg)}</p>`:''}${aiOn()?`<button class="ghost sm" data-act="aitest">Test it</button>`:''}${vMore()}`:''}${vAgree()}</section>
 <section class="set"><h2>Move your progress to another device</h2><p>Progress is kept in this browser. Save it to a file and open that file on the other device.</p><div class="days"><button class="ghost" data-act="export">Save to file</button><button class="ghost" data-act="import">Load from file</button></div></section>
 <section class="set"><h2>Start over</h2><p>This erases the record of every word you have studied.</p><button class="ghost danger" data-act="reset">Erase progress</button></section>`}
 
@@ -354,6 +356,13 @@ groqHead(r);u.tok+=j.usage?.total_tokens||0;saveAI();return j.choices[0].message
 // OpenRouter: when the chosen free model is busy it answers with another free one (its "models" fallback list);
 // VIA says which model really answered, so the result can say so
 const VIA={};
+// how often each AI's verdict matched the learner's own decision ("It's right" = correct or minor, "It was wrong" = wrong);
+// kept per AI and model in this browser, shown in Settings
+function aiScore(r,ok){const all=[r.aj,...(r.ops||[]).filter(o=>o.a).map(o=>o.a)].filter(Boolean);if(!all.length)return;const A=AIS.agree||(AIS.agree={});
+all.forEach(a=>{const k=a.by+':'+(a.via||mOf(a.by)),x=A[k]||(A[k]={n:0,y:0});x.n++;if((a.v!='wrong')==!!ok)x.y++});saveAI()}
+function vAgree(){const L=Object.entries(AIS.agree||{}).filter(([,x])=>x.n).sort((a,b)=>b[1].y/b[1].n-a[1].y/a[1].n||b[1].n-a[1].n);if(!L.length)return'';
+return `<h3 class="aih">How often each AI agreed with you</h3><p class="aimsg">After each sentence you mark right or wrong; this counts how often each AI said the same.</p>
+<div class="agree">${L.map(([k,x])=>{const i=k.indexOf(':'),p=k.slice(0,i),pc=Math.round(x.y/x.n*100);return `<div class="ag"><span>${esc(AINAME[p]||p)} <small>${esc(k.slice(i+1))}</small></span><span class="agb"><i style="width:${pc}%"></i></span><b>${pc}%</b><small>${x.y}/${x.n}</small></div>`}).join('')}</div>`}
 // each AI's usual time for a check (a running average), for the countdown while it checks
 const aiAvg=p=>(AIS.avg||{})[p]||(p=='local'?25000:6000);
 async function aiCall(prompt,p){const t0=Date.now(),x=await aiCall0(prompt,p),a=AIS.avg||(AIS.avg={}),d=Date.now()-t0;a[p]=a[p]?Math.round(a[p]*.7+d*.3):d;saveAI();return x}
@@ -466,7 +475,7 @@ const wset=x=>new Set(x.toLowerCase().match(/[a-z']+/g)||[]),near=(a,b)=>{const 
 const exs=all.flatMap(x=>x.ex||[]).reduce((o,x)=>(o.length<2&&!near(x,t)&&!o.some(y=>near(x,y))&&o.push(x),o),[]);
 aiOut=`${r.note?`<p class="ainote">${esc(r.note)}</p>`:''}${all.map((x,i)=>box(x,two?AINAME[x.by]+(i?' (second opinion)':''):'AI')).join('')}
 ${two&&new Set(all.map(x=>x.v)).size>1?`<p class="ainote">The AIs do not agree. Compare with the book's examples below and decide.</p>`:''}${aiQ(...all.map(x=>x.by))}
-${sugs?`<div class="aisug">${sugs}</div>`:''}${exs.length?`<div class="aiex"><p class="qk">More sentences like yours (AI)</p>${exs.map(x=>`<p class="ex">${mark(x,w)}</p>`).join('')}</div>`:''}`}
+${sugs?`<div class="aisug">${sugs}</div>`:''}${exs.length?`<div class="aiex"><p class="qk">More sentences like yours (AI) <small>· tap ☆ to keep one with your sentence</small></p>${exs.map((x,i)=>{const on=(r.sv||[]).includes(x);return `<p class="ex exs"><button class="star sm${on?' on':''}" data-act="sexsave" data-i="${i}" aria-pressed="${on}" aria-label="${on?'Kept':'Keep this sentence'}">${on?'★':'☆'}</button><span>${mark(x,w)}</span></p>`}).join('')}</div>`:''}`;r.exs=exs}
 out=`<div class="aipart">${aiOut}${aiNow}</div>`+out}
 return `<div class="sbar"><button class="x" data-act="squit" aria-label="Stop">✕</button><div class="prog"><span style="width:${Math.round(z.i/T*100)}%"></span></div><span class="cnt">${z.i+1}/${T}</span></div>
 <article class="card q"><p class="qk">Make a sentence with this word (বাক্য গঠন করো)</p><p class="qw">${esc(w)} ${sayBtn(w)}</p>
@@ -487,7 +496,8 @@ const SENT_W=5,SENT_MAX=600;
 function sentSave(n,ok){const t=ST.text.trim();if(!t)return;const r=ST.res||{},a=r.aj,g=Array.isArray(r.grammar)?r.grammar:[];
 const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),n,t,d:today(),ok:ok?1:0};
 if(a){e.v=a.v;if(a.fb)e.fb=a.fb;if(a.better&&a.better.trim()!=t)e.fix=a.better;e.by=a.by}
-if(g.length)e.g=g.map(m=>m.msg+(m.fix.length?' → '+m.fix.join(' / '):''));
+if(g.length)e.g=g.map(m=>m.msg+(m.fix.length?' → '+m.fix.join(' / '):''));if(r.sv&&r.sv.length)e.sv=r.sv.slice();
+aiScore(r,ok);
 const L=S.sent||(S.sent=[]);L.push(e);const mine=L.filter(x=>x.n==n);
 if(mine.length>SENT_W)mine.slice(0,mine.length-SENT_W).forEach(x=>L.splice(L.indexOf(x),1));
 if(L.length>SENT_MAX)L.splice(0,L.length-SENT_MAX);save()}
@@ -498,7 +508,7 @@ const sdate=d=>{const k=dayDiff(d,today());return k==0?'today':k==1?'yesterday':
 function sentHtml(e,word){const w=VWL[e.n-1];
 return `<div class="se ${e.ok?'ok':toFix(e)?'bad':'got'}"><p class="seh"><span class="${e.ok?'y':e.got?'':'n'}">${e.ok?'✓ Right':e.got?'✓ Learnt (was wrong)':'✗ Wrong'}</span>${word?` · <a href="#/w/${e.n}">${esc(w)}</a>`:''} · ${sdate(e.d)}</p>
 <p class="mine">${mark(e.t,w)}</p>${e.g?`<ul class="gl">${e.g.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${e.fb?`<p class="tip">${esc(e.fb)}</p>`:''}
-${e.fix?`<p class="better">→ ${mark(e.fix,w)}</p>`:''}<p class="seb">${toFix(e)?`<button class="ghost sm" data-act="sgot" data-id="${e.id}">Got it</button>`:''}<button class="ghost sm" data-act="sdel" data-id="${e.id}" aria-label="Delete this sentence">Delete</button></p></div>`}
+${e.fix?`<p class="better">→ ${mark(e.fix,w)}</p>`:''}${e.sv?`<div class="sesv"><p class="qk">Kept from the AI</p>${e.sv.map(x=>`<p class="ex">${mark(x,w)}</p>`).join('')}</div>`:''}<p class="seb">${toFix(e)?`<button class="ghost sm" data-act="sgot" data-id="${e.id}">Got it</button>`:''}<button class="ghost sm" data-act="sdel" data-id="${e.id}" aria-label="Delete this sentence">Delete</button></p></div>`}
 // the last sentence for this word, shown in the test before writing a new one
 function sentLast(n){const e=sentOf(n)[0];if(!e)return'';const w=VWL[e.n-1];
 return `<details class="slast"><summary>Your last sentence with this word</summary><p class="qk">${sdate(e.d)}: ${e.ok?'right':'wrong'}</p><p>${mark(e.t,w)}</p>${e.fix?`<p class="better">→ ${mark(e.fix,w)}</p>`:''}</details>`}
@@ -713,6 +723,7 @@ case'sin':SY.err='';if(SY.m)SY.m.signIn();else syncLoad().then(m=>m&&m.signIn())
 case'sout':if(!confirm('Sign out? Your progress stays on this device; it just stops syncing.'))return;SY.mod&&SY.mod.then(m=>m&&m.signOut());try{localStorage.removeItem(SYKEY)}catch(e){}return;
 case'sredo':{const L=(S.sent||[]).filter(toFix);startSent([...new Set(L.map(e=>e.n))]);break}
 case'sai2':aiSent2(A.p);return;
+case'sexsave':{const r=ST&&ST.res,x=r&&(r.exs||[])[+A.i];if(!x)return;r.sv=r.sv||[];r.sv=r.sv.includes(x)?r.sv.filter(y=>y!=x):[...r.sv,x];break}
 // Google reads only about 32 words of a search, so the ask stays short and the student's sentence comes last
 case'sgoogle':{const w=VWL[ST.ns[ST.i]-1];find(w,`Is "${w}" used correctly here? Fix the grammar but keep the word "${w}" in the corrected sentence: "${ST.text.trim()}"`);return}
 case'sedit':ST.res=null;break;

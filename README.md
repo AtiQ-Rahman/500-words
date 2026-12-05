@@ -105,5 +105,8 @@ node tools/check.js         # every entry has its fields, examples contain the w
 python3 tools/build.py      # → data/words.js (also merges identical close-word groups and links every word to its groups)
 ```
 
+After changing the app, `python3 tools/smoke.py` opens it in a headless browser (Brave/Chrome) and checks every
+page and the main flows (about 20 seconds; `--local` adds a real Local AI check, `--shots` saves screenshots).
+
 Pronunciations are saved in `audio/` (a recorded voice where the free Dictionary API has one, else Google
 Translate's English voice) so they play offline: `./tools/fetch_audio.sh` fetches any that are missing.

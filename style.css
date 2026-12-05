@@ -201,11 +201,14 @@ textarea#stext[readonly]{opacity:.75}
 .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:.2s;z-index:20;max-width:calc(100% - 32px)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
+.ns{display:none}
 /* ---------- phone ---------- */
 @media (max-width:760px){
   .shell{grid-template-columns:1fr}
   .side{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;flex-direction:row;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--line);background:var(--paper);z-index:10}
   .brand{display:none}
+  .ni .nl{display:none}.ni .ns{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .ni svg{width:22px;height:22px}
   .ni{flex-direction:column;gap:2px;padding:6px 2px;font-size:11px;flex:1;max-width:84px;min-width:0;text-align:center;line-height:1.2}
   .ni.on{background:none;box-shadow:none;color:var(--pri)}
   main{padding:20px 16px 110px}
@@ -295,3 +298,8 @@ a.chip{text-decoration:none}.chip small{opacity:.7;margin-left:2px}
 .aibar .asked{border-color:var(--pri);color:var(--pri)}
 .aipart .aibar{margin:12px 0 4px}
 .qsent{margin-top:28px;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--paper);text-align:left}.qsent .big{margin:0;font-weight:600}.qsent .big small{color:var(--mute);font-weight:400}.qsent p{margin:4px 0 0}.qsent .endbtns{margin-top:12px}
+.aiex .qk small{font-weight:400}.ex.exs{display:flex;align-items:flex-start;gap:6px}.ex.exs .star{font-size:20px;padding:0 2px;margin-top:1px}
+.sesv{margin-top:8px;padding:6px 12px;border-left:3px solid var(--pri);background:var(--pri-soft);border-radius:0 8px 8px 0}.sesv .qk{margin:0;font-size:12px}.sesv .ex{margin:4px 0 0}
+.agree{display:grid;gap:8px;margin-top:8px}.ag{display:grid;grid-template-columns:minmax(0,1.4fr) 1fr auto auto;align-items:center;gap:10px;font-size:14px}
+.ag small{color:var(--mute)}.ag>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agb{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.agb i{display:block;height:100%;background:var(--pri)}
