@@ -281,7 +281,7 @@ if(!r.ok)throw new Error('Ollama answered with error '+r.status);const j=await r
 return(j.models||[]).map(m=>m.name).filter(m=>!/embed|minilm|bge-|nomic/i.test(m)).sort()}
 if(AI.prov=='or'){const k=await fetch(ORT+'key',{headers:{Authorization:'Bearer '+AI.key}});if(!k.ok)throw new Error(k.status==401||k.status==403?'The key was not accepted':'Could not reach OpenRouter ('+k.status+')');
 const r=await fetch(ORT+'models');if(!r.ok)throw new Error('Could not reach OpenRouter ('+r.status+')');const j=await r.json();
-return j.data.filter(m=>(m.id.endsWith(':free')||m.id=='openrouter/free')&&(m.architecture?.output_modalities||['text']).includes('text')).map(m=>m.id).sort()}
+return j.data.filter(m=>(m.id.endsWith(':free')||m.id=='openrouter/free')&&(m.architecture?.output_modalities||['text']).includes('text')&&!/toolcall|[^\d.](0\.\d|1(\.\d)?)b\b/i.test(m.id)).map(m=>m.id).sort()}
 const r=AI.prov=='gemini'?await fetch(GEM+'models?pageSize=1000',{headers:{'x-goog-api-key':AI.key}}):await fetch(GROQ+'models',{headers:{Authorization:'Bearer '+AI.key}});
 if(!r.ok)throw new Error(r.status==400||r.status==401||r.status==403?'The key was not accepted':'Could not reach the service ('+r.status+')');const j=await r.json();
 if(AI.prov=='gemini')return j.models.filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/^models\/gemini/.test(m.name)&&!/(embed|tts|image|audio|live|vision|robotics|computer)/.test(m.name)).map(m=>m.name.slice(7));
@@ -299,7 +299,10 @@ const ptNow=()=>{const n=new Date();return new Date(n.toLocaleString('en-US',{ti
 const ptDay=()=>{const d=ptNow();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 const ptReset=()=>{const la=ptNow(),nx=new Date(la);nx.setHours(24,0,0,0);return new Date(Date.now()+(nx-la)).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
 const mOf=p=>AIS.models[p]||'',uKey=p=>p+':'+mOf(p);
-function aiU(p){const d=ptDay();if(!AIS.use||AIS.use.d!==d)AIS.use={d,m:{}};const k=uKey(p);return AIS.use.m[k]||(AIS.use.m[k]={n:0,tok:0})}
+// OpenRouter's free day is a UTC day (it resets at midnight UTC, 6 AM in Bangladesh), so its count is kept apart
+const utcDay=()=>new Date().toISOString().slice(0,10),utcReset=()=>{const d=new Date();d.setUTCHours(24,0,0,0);return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
+const useOf=p=>{const or=p=='or',f=or?'useU':'use',d=or?utcDay():ptDay();if(!AIS[f]||AIS[f].d!==d)AIS[f]={d,m:{}};return AIS[f]};
+function aiU(p){const U=useOf(p),k=uKey(p);return U.m[k]||(U.m[k]={n:0,tok:0})}
 const aiLim=p=>(AIS.lim||(AIS.lim={}))[uKey(p)]||(AIS.lim[uKey(p)]={});
 // Groq's "2m59.5s" / "7.66s" / "120ms" → seconds
 const durS=s=>{if(!s)return 0;let t=0;String(s).replace(/([\d.]+)(ms|h|m|s)/g,(_,v,u)=>{t+=v*({ms:.001,s:1,m:60,h:3600})[u]});return Math.ceil(t)};
@@ -312,7 +315,7 @@ const aiErr=(msg,swap)=>Object.assign(new Error(msg),{swap});
 async function aiFail(r,p){const g=p=='gemini',other=g?'Groq':'Gemini',M=mOf(p);
 if(p=='or'){let j={};try{j=await r.json()}catch(e){}const msg=String(j.error?.message||''),raw=String(j.error?.metadata?.raw||''),u=aiU(p);
 if(r.status==401||r.status==403)return aiErr(`OpenRouter did not accept the key (error ${r.status}); check Settings.`,0);
-if(r.status==429&&/per-day|per day/i.test(msg)){u.out=1;saveAI();return aiErr(`Today's 50 free OpenRouter checks are used up (all free models share them). Use Gemini or Groq until tomorrow.`,1)}
+if(r.status==429&&/per-day|per day/i.test(msg)){u.out=1;saveAI();return aiErr(`Today's 50 free OpenRouter checks are used up (all free models share them). They start again at ${utcReset()}. Meanwhile you can check with another AI.`,1)}
 if(r.status==429)return aiErr(/upstream|provider/i.test(msg+raw)?`OpenRouter: ${M} is busy right now. Try again soon, or pick another free model in Settings.`:'Too many checks this minute on OpenRouter (20 a minute). Try again in a minute.',1);
 if(/data policy|privacy/i.test(msg))return aiErr('OpenRouter blocks free models with your privacy settings: allow them at openrouter.ai/settings/privacy (see the README).',1);
 return aiErr(`OpenRouter (${M}): ${msg||'error '+r.status}`,1)}
@@ -329,7 +332,7 @@ saveAI();return aiErr(`Too many checks this minute. Try again in ${durTxt(ra||du
 // one short line for the screen: what is left today, and the tokens used
 function aiQuota(p){const u=aiU(p),l=aiLim(p),M=mOf(p),tk=u.tok?` · ${u.tok.toLocaleString()} tokens used today`:'',h=`${AINAME[p]} · ${M}: `;
 if(u.left!=null&&p=='groq')return h+`${u.left.toLocaleString()}${u.max?' of '+u.max.toLocaleString():''} checks left today${u.tleft!=null?` · ${u.tleft.toLocaleString()}${u.tmax?' of '+u.tmax.toLocaleString():''} tokens left this minute`:''}${tk}`;
-if(p=='or'){aiU(p);const all=Object.entries(AIS.use.m).filter(([k])=>k.startsWith('or:')).reduce((a,[,v])=>a+v.n,0);return h+(u.out?'today\'s 50 free checks are used up':`about ${Math.max(0,50-all)} of 50 free checks left today (all free models together)`)+tk}
+if(p=='or'){const all=Object.entries(useOf(p).m).filter(([k])=>k.startsWith('or:')).reduce((a,[,v])=>a+v.n,0);return h+(u.out?`today's 50 free checks are used up (they start again at ${utcReset()})`:`about ${Math.max(0,50-all)} of 50 free checks left today (all free models together)`)+tk}
 if(u.out)return h+`today's free limit is used up (starts again at ${ptReset()})${tk}`;
 if(l.day)return h+`about ${Math.max(0,l.day-u.n)} of ${l.day} checks left today (resets ${ptReset()})${tk}`;
 return h+`${pl(u.n,'check')} today${tk}${p=='gemini'?'. Gemini does not say how many are left; the app learns the daily limit the first time it is reached.':''}`}
