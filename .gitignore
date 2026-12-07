@@ -1,0 +1,3 @@
+tools/img_cand/*.webp
+tools/img_review.html
+tools/__pycache__/
