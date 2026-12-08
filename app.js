@@ -101,7 +101,7 @@ return `<div class="gw${me?' me':''}"><div class="gwh">${link?`<a href="#/w/${x.
 // a word, everything about it (the back of the card)
 function backHtml(n){const d=D(n),w=VWL[n-1];if(!d)return `<p class="soon">The meaning, memory trick and example for this word aren't written yet.</p>`;const gs=groupsOf(n);
 return `<div class="back">
-<p class="bnm">${esc(d.bn)}</p><p class="enm">${esc(d.en)}</p>
+<p class="bnm">${esc(d.bn)}</p><p class="enm">${esc(d.en)}</p>${typeof EMOJI!='undefined'&&EMOJI[w]?`<p class="emo" aria-hidden="true">${esc(EMOJI[w])}</p>`:''}
 <div class="hook"><span class="hk">Memory trick</span><p>${esc(d.mn)}</p></div>
 <div class="exb"><p class="ex">${mark(d.ex,w)}</p><p class="exbn">${esc(d.exb)}</p></div>
 <dl class="rel"><div><dt>Synonyms</dt><dd>${esc(d.syn)}</dd></div><div><dt>Opposites</dt><dd>${esc(d.ant)}</dd></div>${d.forms?`<div><dt>Forms</dt><dd>${esc(d.forms)}</dd></div>`:''}</dl>

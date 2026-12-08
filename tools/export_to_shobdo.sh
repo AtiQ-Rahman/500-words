@@ -10,15 +10,18 @@ DST="$EXT/vocab"
 python3 "$SRC/tools/build.py" >/dev/null
 rm -rf "$DST" && mkdir -p "$DST/data" "$DST/audio"
 cp "$SRC/index.html" "$SRC/app.js" "$SRC/style.css" "$SRC/icon.svg" "$DST/"
-cp "$SRC/data/words.js" "$SRC/data/audio.js" "$DST/data/"
+cp "$SRC/data/words.js" "$SRC/data/audio.js" "$SRC/data/emoji.js" "$DST/data/"
 cp "$SRC"/audio/*.mp3 "$DST/audio/"
 # the extension page doesn't need the phone-app files
 sed -i '/rel="manifest"/d;/apple-touch-icon/d' "$DST/index.html"
-python3 - "$SRC/data/words.js" "$DST/list.js" <<'EOF'
+python3 - "$SRC/data/words.js" "$DST/list.js" "$SRC/data/emoji.js" <<'EOF'
 import json, re, sys
 wl = json.loads(re.search(r"const VWL=(\[.*?\]);", open(sys.argv[1], encoding="utf-8").read()).group(1))
+em = dict(re.findall(r'(\w+):"([^"]*)"', open(sys.argv[3], encoding="utf-8").read()))
 open(sys.argv[2], "w", encoding="utf-8").write(
-    "// made by vocab-500/tools/export_to_shobdo.sh: the 500 book words, in order, for the meaning popup\n"
-    "globalThis.SHOBDO_V500 = " + json.dumps(wl) + ";\n")
+    "// made by vocab-500/tools/export_to_shobdo.sh: the 500 book words, in order, for the meaning popup,\n"
+    "// and each one's emoji hint\n"
+    "globalThis.SHOBDO_V500 = " + json.dumps(wl) + ";\n"
+    "globalThis.SHOBDO_V500_EMOJI = " + json.dumps(em, ensure_ascii=False, separators=(",", ":")) + ";\n")
 EOF
 echo "Copied Vocab 500 to $DST ($(ls "$DST/audio" | wc -l) sounds)"
