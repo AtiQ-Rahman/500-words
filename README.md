@@ -13,13 +13,17 @@ and its close words (abate / allay / alleviate / mitigate …) side by side with
 - **Quiz:** a week, a day or any numbers (1-50 …), how many questions, only the words still being learnt, close-word
   questions, word-family questions (*abate* is which part of speech? what is its noun? → *abatement*). Wrong answers come back in today's review.
 - **Sentences** (its own page in the menu): make your own sentence with each word. It checks that the word (or a form
-  of it) is there and checks grammar and spelling with LanguageTool's free public API (online; about 20 checks a minute).
+  of it) is there and checks grammar and spelling (British English) with LanguageTool's free public API (online; about 20 checks a minute).
   With a free API key (Settings → AI check: Google Gemini, Groq or OpenRouter; see [getting a key](#ai-check-getting-a-key))
   an AI also judges the meaning, grammar and how natural it sounds, in Bangla and rewrites your sentence (corrected, or more polished). The examples shown are always the book's own. The key
   stays in the browser (not in the progress file). Without a key: compare with the book's example, or ask Google /
   Chrome's built-in AI. Then mark it right or wrong.
   **Local AI (Ollama)** checks with a model on your own computer; see [Local AI](#local-ai-ollama).
   While an AI checks, the app shows a word to revise: its meaning and memory trick.
+- **Paragraph** (from the Sentences page): pick a week and a day, tick some of its words (3 to 8 is good), add a
+  topic if you like, and write one paragraph that uses them all. Each word turns green as soon as it is in. The check
+  says which words are missing and finds grammar points; an AI (any of the four, or several) gives a score out of 10,
+  says for each word whether it is used rightly, and corrects the paragraph. Saved paragraphs sync like sentences.
 - **Close words:** the close-word groups. **Word list:** all 500, search by word, number or Bangla meaning.
 - **Google** on a card searches "*word* Bangla meaning with mnemonic" in a small window beside the app.
 

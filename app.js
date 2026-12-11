@@ -112,10 +112,10 @@ return `<div class="chead"><span class="where">${where(n)}</span>${starBtn(n)}</
 
 // ---------- the range picker: by week and day, or any numbers ----------
 // R = {k:'learn'|'quiz'|'write', w: week, d: day number (0 = the whole week), a, z}
-const RG={learn:{},quiz:{},write:{}};
+const RG={learn:{},quiz:{},write:{},para:{}};
 function setRange(k,w,d){const r=RG[k];r.w=w;r.d=d;[r.a,r.z]=dayRange(d)}
 // Learn starts on the week's first day, Quiz and Sentences on its revision day (the whole week)
-function resetRanges(){setRange('learn',1,1);setRange('quiz',1,revDay(1));setRange('write',1,revDay(1))}
+function resetRanges(){setRange('learn',1,1);setRange('quiz',1,revDay(1));setRange('write',1,revDay(1));setRange('para',1,revDay(1))}
 function rangePicker(k){const r=RG[k],[a,z]=weekRange(r.w),d0=(r.w-1)*7+1,d1=revDay(r.w);
 const wdone=w=>{const[x,y]=weekRange(w);let c=0;for(let n=x;n<=y;n++)if(level(n)>=2)c++;return c/(y-x+1)};
 return `<div class="picker">
@@ -140,9 +140,9 @@ const NAV=[['today','Today','<path d="M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3l1.
 const NSHORT={write:'Write',diff:'Close',words:'Words',settings:'Settings'};
 function route(){const h=location.hash.replace(/^#\/?/,'').split('/');return{v:h[0]||'today',p:h[1]||''}}
 function render(){applyTheme();const R=route(),focus=!!(SES||QZ||ST||SPICK);document.body.classList.toggle('focus',focus);
-const cur=R.v=='w'?'words':R.v=='sent'?'write':R.v=='progress'?'today':R.v;
+const cur=R.v=='w'?'words':R.v=='sent'||R.v=='para'?'write':R.v=='progress'?'today':R.v;
 $('#nav').innerHTML=`<a class="brand" href="#/" aria-label="Vocab 500: Today"><img src="icon.svg" alt=""><span>Vocab<b>500</b></span></a>`+NAV.map(([k,l,ic])=>`<a href="#/${k=='today'?'':k}" class="ni${cur==k?' on':''}"${cur==k?' aria-current="page"':''} aria-label="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span class="nl">${l}</span><span class="ns" aria-hidden="true">${NSHORT[k]||l}</span></a>`).join('');
-let h;if(wantWelcome()){document.body.classList.add('focus');h=vWelcome()}else if(SES)h=vSession();else if(QZ)h=vQuizRun();else if(ST)h=vSentRun();else if(SPICK)h=vSentPick();else h=({today:vToday,learn:vLearn,quiz:vQuiz,write:vWrite,diff:vDiff,words:vWords,w:vWord,sent:vSents,progress:vProgress,settings:vSettings}[R.v]||vToday)(R.p);
+let h;if(wantWelcome()){document.body.classList.add('focus');h=vWelcome()}else if(SES)h=vSession();else if(QZ)h=vQuizRun();else if(ST)h=vSentRun();else if(SPICK)h=vSentPick();else h=({today:vToday,learn:vLearn,quiz:vQuiz,write:vWrite,para:vPara,diff:vDiff,words:vWords,w:vWord,sent:vSents,progress:vProgress,settings:vSettings}[R.v]||vToday)(R.p);
 $('#main').innerHTML=h}
 
 // Today: the day's study, the 500-word map
@@ -173,7 +173,8 @@ ${rangePicker('learn')}
 // Sentences: write your own sentence with each word of a part
 const SO={count:10};
 function vWrite(){const ns=rangeNums('write').filter(has),L=S.sent||[],fx=L.filter(toFix).length,p=AI.prov;
-return `<h1 class="title">Sentences <small>(বাক্য গঠন)</small></h1><p class="lead">Make your own sentence with each word. The app checks that the word is there and the grammar (free, online); an AI can also judge the meaning and how natural it sounds, and rewrite it. Compare with the book's examples, then mark it right or wrong; every sentence is saved.</p>
+return `<h1 class="title">Sentences <small>(বাক্য গঠন)</small></h1>
+<a class="pcard" href="#/para"><b>Write a paragraph <small>(অনুচ্ছেদ)</small> →</b><span>Tick some words of a day and write one paragraph with all of them; an AI scores it and checks each word.${PG.step=='write'&&PG.ns.length?' You have one in progress.':''}</span></a><p class="lead">Make your own sentence with each word. The app checks that the word is there and the grammar (free, online); an AI can also judge the meaning and how natural it sounds, and rewrite it. Compare with the book's examples, then mark it right or wrong; every sentence is saved.</p>
 ${rangePicker('write')}
 <div class="qopts"><div class="plabel">Words</div><div class="days">${[5,10,15,20].map(c=>`<button class="chip${SO.count==c?' on':''}" data-act="sc" data-c="${c}">${bn(c)}</button>`).join('')}</div>
 <p class="aimsg">AI check: <b>${p&&aiReady(p)?`${esc(AINAME[p])} · ${esc(mOf(p))}`:'off'}</b> ${p&&aiReady(p)?'<small>(you can change it when you start)</small>':`· <a href="#/settings">set one up (free)</a>`}</p></div>
@@ -352,7 +353,7 @@ const wait=ms=>new Promise(f=>setTimeout(f,ms));
 const aiWarm=()=>{if(AI.prov=='local'&&aiOn())fetch(OLL()+'/api/chat',{method:'POST',body:JSON.stringify({model:mOf('local'),keep_alive:'30m'})}).catch(()=>{})};
 async function aiCall0(prompt,p){const u=aiU(p),M=mOf(p),K=AIS.keys[p];let r;
 if(p=='local'){try{r=await fetch(OLL()+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-body:JSON.stringify({model:M,stream:false,format:'json',think:false,keep_alive:'30m',options:{temperature:.2},messages:[{role:'user',content:prompt}]})})}
+body:JSON.stringify({model:M,stream:false,format:'json',think:false,keep_alive:'30m',options:{temperature:.2,num_ctx:4096},messages:[{role:'user',content:prompt}]})})}
 catch(e){throw ollNo()}
 if(!r.ok){let m='';try{m=(await r.json()).error||''}catch(e){}throw aiErr(`Local AI (${M}): ${m||'error '+r.status}`,1)}
 const j=await r.json();u.n++;u.tok+=(j.prompt_eval_count||0)+(j.eval_count||0);saveAI();return j.message?.content||''}
@@ -376,10 +377,11 @@ function vAgree(){const L=Object.entries(AIS.agree||{}).filter(([,x])=>x.n).sort
 return `<h3 class="aih">How often each AI agreed with you</h3><p class="aimsg">After each sentence you mark right or wrong; this counts how often each AI said the same.</p>
 <div class="agree">${L.map(([k,x])=>{const i=k.indexOf(':'),p=k.slice(0,i),pc=Math.round(x.y/x.n*100);return `<div class="ag"><span>${esc(AINAME[p]||p)} <small>${esc(k.slice(i+1))}</small></span><span class="agb"><i style="width:${pc}%"></i></span><b>${pc}%</b><small>${x.y}/${x.n}</small></div>`}).join('')}</div>`}
 // each AI's usual time for a check (a running average), for the countdown while it checks
-const aiAvg=p=>(AIS.avg||{})[p]||(p=='local'?25000:6000);
-async function aiCall(prompt,p){const t0=Date.now(),x=await aiCall0(prompt,p),a=AIS.avg||(AIS.avg={}),d=Date.now()-t0;a[p]=a[p]?Math.round(a[p]*.7+d*.3):d;saveAI();return x}
+// (kept apart for paragraphs, k='p', which take about three times as long)
+const aiAvg=(p,k)=>{const A=AIS.avg||{},s=A[p]||(p=='local'?25000:6000);return k=='p'?A[p+':p']||s*3:s};
+async function aiCall(prompt,p,k){const t0=Date.now(),x=await aiCall0(prompt,p),a=AIS.avg||(AIS.avg={}),d=Date.now()-t0,key=k=='p'?p+':p':p;a[key]=a[key]?Math.round(a[key]*.7+d*.3):d;saveAI();return x}
 // one service, with a single quiet retry when it is only busy (Gemini's 503 "overloaded" comes and goes within seconds)
-async function aiAsk(prompt,p=AI.prov){try{return await aiCall(prompt,p)}catch(e){if(!/busy/.test(e.message))throw e;await wait(2000);return aiCall(prompt,p)}}
+async function aiAsk(prompt,p=AI.prov,k){try{return await aiCall(prompt,p,k)}catch(e){if(!/busy/.test(e.message))throw e;await wait(2000);return aiCall(prompt,p,k)}}
 // en: feedback in English (Local AI: small models write poor Bangla, and a shorter answer comes back sooner on a CPU)
 const sentPrompt=(w,d,t,en)=>`You are an English teacher for a Bangladeshi student preparing for a vocabulary exam.
 The student wrote a sentence to practise the word "${w}" (${d.pos}; meaning: ${d.en}; Bangla: ${d.bn}).
@@ -403,7 +405,7 @@ const stemOf=w=>w.replace(/(e|y)$/,'').slice(0,Math.max(4,Math.min(w.length-1,6)
 const usesWord=(n,t)=>{const ws=t.toLowerCase().match(/[a-z-]+/g)||[];return family(n).some(x=>[x.w,...x.alt].some(f=>{const st=stemOf(f);return ws.some(y=>y.startsWith(st))}))};
 function startSent(from,max=SO.count){const ns=shuffle(from.filter(has)).slice(0,max);if(!ns.length){toast('No words in this part');return}ST={ns,from,i:0,text:'',res:null,ok:0,bad:[]};scrollTo(0,0)}
 async function checkSent(){const z=ST,t=z.text.trim(),n=z.ns[z.i];if(!t)return;z.res={grammar:'wait',has:usesWord(n,t)};render();if(aiOn())aiSent();
-try{const r=await fetch('https://api.languagetool.org/v2/check',{method:'POST',body:new URLSearchParams({text:t,language:'en-US'})});if(!r.ok)throw 0;
+try{const r=await fetch('https://api.languagetool.org/v2/check',{method:'POST',body:new URLSearchParams({text:t,language:'en-GB'})});if(!r.ok)throw 0;
 const j=await r.json();if(ST!==z||!z.res)return;z.res.grammar=j.matches.map(m=>({o:m.offset,l:m.length,msg:m.message,fix:m.replacements.slice(0,3).map(x=>x.value)}))}
 catch(e){if(ST!==z||!z.res)return;z.res.grammar='off'}render()}
 const aiErrTxt=e=>e instanceof SyntaxError?'The AI gave an answer the app could not read; try again.':e.message||'The AI check failed.';
@@ -428,15 +430,15 @@ sentOf(n).forEach(e=>{if(e.ok)out.push(e.fix||e.t)});return[...new Set(out.map(x
 // while an AI checks: a ring that fills over the AI's usual time, with the seconds waited, and below it a word to
 // revise (its meaning and memory trick, no sentences) that changes every 10 seconds; a thin bar shows when.
 // The word stays the same across re-renders (the grammar result arrives meanwhile); a 1-second ticker updates only this box.
-const WAIT={t0:0,n:0,at:0,p:'',pt:0};
+const WAIT={t0:0,n:0,at:0,p:'',pt:0,k:''};
 const waitPick=()=>{const cur=ST&&ST.ns[ST.i],ok=x=>has(x)&&x!=cur,seen=Object.keys(S.w).map(Number).filter(ok),all=seen.length>=5?seen:Array.from({length:N},(_,i)=>i+1).filter(ok);return all[Math.floor(Math.random()*all.length)]};
-const waitNow=()=>{const el=Date.now()-WAIT.pt,ex=aiAvg(WAIT.p);return{f:Math.min(1,el/ex),s:Math.round(el/1000),over:el>ex,txt:el<ex?`usually about ${Math.round(ex/1000)} s · about ${Math.max(1,Math.ceil((ex-el)/1000))} s left`:'taking longer than usual…'}};
+const waitNow=()=>{const el=Date.now()-WAIT.pt,ex=aiAvg(WAIT.p,WAIT.k);return{f:Math.min(1,el/ex),s:Math.round(el/1000),over:el>ex,txt:el<ex?`usually about ${Math.round(ex/1000)} s · about ${Math.max(1,Math.ceil((ex-el)/1000))} s left`:'taking longer than usual…'}};
 const waitIn=()=>{const n=WAIT.n,d=D(n),w=VWL[n-1];return `<p class="wmk">Meanwhile, revise a word</p><div class="wbar"><span style="animation-delay:-${((Date.now()-WAIT.at)/1000).toFixed(1)}s"></span></div>
 <p class="ww"><b>${esc(w)}</b> <span class="wpos">${esc(d.pos)}</span></p><p class="wbn">${esc(d.bn)}</p>
 <div class="hook"><span class="hk">Memory trick</span><p>${esc(d.mn)}</p></div>`};
-function waitBox(p){if(!WAIT.t0){WAIT.t0=WAIT.at=Date.now();WAIT.n=waitPick()}if(WAIT.p!=p){WAIT.p=p;WAIT.pt=Date.now()}const q=waitNow();
+function waitBox(p,k){if(!WAIT.t0){WAIT.t0=WAIT.at=Date.now();WAIT.n=waitPick()}if(WAIT.p!=p){WAIT.p=p;WAIT.pt=Date.now()}WAIT.k=k||'';const q=waitNow();
 return `<div class="await" id="aiwait"><div class="wtop"><div class="wring${q.over?' over':''}" id="airing"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="rb" cx="22" cy="22" r="19"/><circle class="rf" cx="22" cy="22" r="19" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${(100-q.f*100).toFixed(1)}"/></svg><b id="aisec">${q.s}</b></div>
-<div><p class="wt">${esc(AINAME[p]||'AI')} is checking your sentence</p><p class="wl" id="ailft">${q.txt}</p></div></div>${WAIT.n?`<div id="aiword">${waitIn()}</div>`:''}</div>`}
+<div><p class="wt">${esc(AINAME[p]||'AI')} is checking your ${WAIT.k=='p'?'paragraph':'sentence'}</p><p class="wl" id="ailft">${q.txt}</p></div></div>${WAIT.n?`<div id="aiword">${waitIn()}</div>`:''}</div>`}
 setInterval(()=>{const e=document.getElementById('aiwait');if(!e){WAIT.t0=0;WAIT.p='';return}const q=waitNow(),g=document.getElementById('airing');
 if(g){g.classList.toggle('over',q.over);g.querySelector('.rf').setAttribute('stroke-dashoffset',(100-q.f*100).toFixed(1));g.querySelector('b').textContent=q.s}
 const l=document.getElementById('ailft');if(l)l.textContent=q.txt;
@@ -532,6 +534,84 @@ return `<a class="backlink" href="#/write">← Sentences</a><h1 class="title">My
 ${f=='fix'&&fixNs.length?`<div class="startbar"><p>${pl(fixNs.length,'word')} to fix</p><button class="go" data-act="sredo">Write these again</button></div>`:''}
 <div class="sents">${ls.length?ls.map(e=>sentHtml(e,1)).join(''):`<p class="empty">${f=='fix'?'No mistakes to fix.':'No sentences yet.'} Sentences are saved when you mark them right or wrong in “Write sentences”.</p>`}</div>`}
 
+// ---------- paragraph: tick some words of a day, write one paragraph that uses them all, an AI checks it ----------
+// PG = {step:'pick'|'write', ns:[word numbers], topic, text, res:null|{grammar, ans:{p:{st,a,err}}, order:[p]}}
+// The ticked words, topic and text are kept in this browser while writing (a draft), so a reload loses nothing.
+const PDKEY='vocab500-pdraft';let PG={step:'pick',ns:[],topic:'',text:'',res:null};
+try{const o=JSON.parse(localStorage.getItem(PDKEY)||'null');if(o&&Array.isArray(o.ns))PG={...PG,...o,res:null}}catch(e){}
+const pgSave=()=>{try{localStorage.setItem(PDKEY,JSON.stringify({step:PG.step,ns:PG.ns,topic:PG.topic,text:PG.text}))}catch(e){}};
+const PTOPICS=['A rainy day in my village','My first day at university','A memorable journey','The role of social media in our life','Traffic jam in Dhaka','A person I admire','Preparing for an exam','A festival I enjoy','Climate change and Bangladesh','A lesson I learnt from a mistake','My favourite book','Life in a big city','Helping the poor','A difficult decision','The value of time'];
+const pUsed=(t)=>PG.ns.filter(n=>usesWord(n,t));
+const pChips=t=>PG.ns.map(n=>`<span class="pchip${usesWord(n,t)?' on':''}" data-n="${n}" title="${esc(D(n).bn)}">${usesWord(n,t)?'✓ ':''}${esc(VWL[n-1])}</span>`).join('');
+const pWords=t=>(t.trim().match(/\S+/g)||[]).length;
+const paraPrompt=(ns,topic,t,en)=>`You are an English teacher for a Bangladeshi student preparing for a vocabulary exam.
+The student wrote one paragraph${topic?` on the topic "${topic}"`:''} that must use all of these words (a form of a word, such as a past tense or plural, is fine):
+${ns.map(n=>{const d=D(n);return `- ${VWL[n-1]} (${d.pos}): ${d.en}`}).join('\n')}
+Paragraph: """${t}"""
+Judge it. Reply with JSON only, in this shape:
+{"score": a number from 0 to 10 for how well the words are used and how good the English is,
+ "words":[{"word":"one of the words above","used":true|false,"ok":true|false,"note":"one short sentence${en?'':' in simple Bangla (Bengali script)'}: is it used in the right meaning and form? if not, how to fix it"}] (one entry for every word above, in the same order),
+ "grammar_ok":true|false, "flows":true|false,${topic?' "on_topic":true|false,':''}
+ "feedback":"${en?'2-3 short sentences in simple English':'2-4 short sentences in simple Bangla (Bengali script; English words may stay in English)'}: the main strengths and the most important things to fix (grammar, how the sentences connect)",
+ "better":"the student's paragraph rewritten: keep the student's ideas and their order, fix the mistakes and make it flow; it MUST use every word above (or a form of it)"}
+"ok" is true only when the word is used in its right meaning and a correct form. "flows" is true when the sentences connect into one clear paragraph.`;
+function pParse(s,ns){const m=String(s).match(/\{[\s\S]*\}/),o=JSON.parse(m?m[0]:s),W=Array.isArray(o.words)?o.words:[];
+const words=ns.map((n,i)=>{const w=VWL[n-1],x=W.find(y=>String(y.word||'').toLowerCase().trim()==w)||W[i]||{};return{n,used:x.used!==false&&usesWord(n,PG.text),ok:!!x.ok&&usesWord(n,PG.text),note:String(x.note||'')}});
+let better=String(o.better||''),lost=ns.filter(n=>better&&!usesWord(n,better));
+return{sc:Math.max(0,Math.min(10,Math.round(+o.score||0))),words,fb:String(o.feedback||''),better,lost,flows:o.flows,gok:o.grammar_ok,topic:o.on_topic}}
+// one AI's check; several AIs can check the same paragraph (each answer shows under the first)
+async function pAsk(p){const g=PG,r=g.res;if(!r||!aiReady(p)||(r.ans[p]&&r.ans[p].st))return;r.ans[p]={st:'…'};if(!r.order.includes(p))r.order.push(p);render();
+try{const a=pParse(await aiAsk(paraPrompt(g.ns,g.topic,g.text.trim(),p=='local'),p,'p'),g.ns);r.ans[p]={a:{...a,by:p,via:p=='or'&&VIA.or&&VIA.or!=mOf(p)&&!VIA.or.startsWith(mOf(p).replace(/:free$/,''))?VIA.or:''}}}
+catch(e){r.ans[p]={err:aiErrOf(p,e)}}if(PG===g&&g.res===r)render()}
+async function pCheck(){const g=PG,t=g.text.trim();if(!t)return;g.res={grammar:'wait',ans:{},order:[]};render();if(aiOn())pAsk(AI.prov);
+try{const r=await fetch('https://api.languagetool.org/v2/check',{method:'POST',body:new URLSearchParams({text:t,language:'en-GB'})});if(!r.ok)throw 0;const j=await r.json();
+if(PG!==g||!g.res)return;g.res.grammar=j.matches.map(m=>({o:m.offset,l:m.length,msg:m.message,fix:m.replacements.slice(0,3).map(x=>x.value)}))}catch(e){if(PG!==g||!g.res)return;g.res.grammar='off'}render()}
+const pBtns=r=>{const ready=PROVS.filter(aiReady);if(!ready.length)return `<a class="ghost sm" href="#/settings">Set up AI check</a>`;const left=ready.filter(q=>!r.ans[q]);
+return ready.map(q=>{const x=r.ans[q]||{},b=!!x.st,d=!!x.a;return `<button class="ghost sm${d?' asked':''}" data-act="pai" data-p="${q}"${b?' disabled':''}>${b?`${esc(AINAME[q])} is checking…`:d?`Ask ${esc(AINAME[q])} again`:`Ask ${esc(AINAME[q])}`}</button>`}).join('')
++(left.length>1?`<button class="ghost sm" data-act="pai" data-p="all">Ask all ${left.length}</button>`:'')};
+function pResult(){const g=PG,r=g.res,t=g.text.trim(),hw=g.ns.map(n=>VWL[n-1]);if(!r)return'';
+const markAll=s=>{let h=esc(s);g.ns.forEach(n=>{const st=stemOf(VWL[n-1]);h=h.replace(new RegExp(`\\b(${st.replace(/[-]/g,'\\-')}[a-z-]*)`,'gi'),'<mark>$1</mark>')});return h};
+const done=r.order.map(p=>r.ans[p]).filter(x=>x&&x.a).map(x=>x.a),two=done.length>1;
+const box=a=>`<div class="why aiv ${a.sc>=8?'ok':a.sc>=5?'':'bad'}"><p class="verdict"><span class="pscore">${a.sc}<small>/10</small></span> ${two?esc(AINAME[a.by])+': ':''}${a.sc>=8?'Very good':a.sc>=5?'Good, with some problems':'Needs work'}</p>
+<p class="flags">${[['grammar',a.gok],['flows',a.flows],['on topic',a.topic]].filter(([,v])=>typeof v=='boolean').map(([l,v])=>`<span class="${v?'y':'n'}">${v?'✓':'✗'} ${l}</span>`).join('')}</p>
+<ul class="pwl">${a.words.map(x=>`<li class="${x.ok?'y':'n'}"><b>${x.ok?'✓':'✗'} ${esc(VWL[x.n-1])}</b>${x.used?'':' <small>(not used)</small>'}${x.note?` · ${esc(x.note)}`:''}</li>`).join('')}</ul>
+<p class="tip">${esc(a.fb)}</p>${a.via?`<p class="aiq">${esc(mOf(a.by))} was busy, so OpenRouter answered with ${esc(a.via)} (also free).</p>`:''}</div>
+${a.better?`<div class="aisug"><p class="qk">${two?esc(AINAME[a.by])+': ':''}Your paragraph, corrected${a.lost.length?` <small>(it left out ${a.lost.map(n=>esc(VWL[n-1])).join(', ')})</small>`:''}</p><p class="better pbetter">${markAll(a.better)}</p></div>`:''}`;
+const errs=r.order.map(p=>r.ans[p]).filter(x=>x&&x.err).map(x=>`<p class="ai">${msgH(x.err)}</p>`).join(''),wp=r.order.find(p=>r.ans[p]&&r.ans[p].st);
+const g2=r.grammar,used=pUsed(t),miss=g.ns.filter(n=>!used.includes(n));
+return `<div class="aipart">${done.map(box).join('')}${two&&new Set(done.map(a=>a.sc>=5)).size>1?`<p class="ainote">The AIs do not agree. Read both and decide.</p>`:''}${done.length?aiQ(...done.map(a=>a.by)):''}
+${errs}${wp?waitBox(wp,'p'):''}<div class="aibar">${pBtns(r)}</div></div>
+<div class="why ${!miss.length&&Array.isArray(g2)&&!g2.length?'ok':miss.length?'bad':''}"><p class="verdict"${miss.length?'':' style="color:var(--good)"'}>${miss.length?`✗ Not used: ${miss.map(n=>esc(VWL[n-1])).join(', ')}`:`✓ All ${g.ns.length} words are used`}</p>
+${g2=='wait'?'<p class="tip">Checking grammar…</p>':g2=='off'?'<p class="tip">Grammar check needs the internet (or its free limit is reached; wait a minute).</p>':!g2.length?'<p class="verdict" style="color:var(--good)">✓ No grammar or spelling mistakes found</p>':
+`<p class="verdict">${pl(g2.length,'grammar point')}</p><p class="mine">${hlText(t,g2)}</p><ul class="gl">${g2.map(m=>`<li>${esc(m.msg)}${m.fix.length?` → <b>${m.fix.map(esc).join(' / ')}</b>`:''}</li>`).join('')}</ul>`}</div>`}
+function vPara(){const g=PG;
+if(g.step=='write'){const t=g.text,r=g.res;
+return `<a class="backlink" href="#/para" data-act="pback">← Words</a><h1 class="title">Write a paragraph</h1>
+${g.topic?`<p class="lead">Topic: <b>${esc(g.topic)}</b></p>`:''}<p class="lead">Use all of these words${g.topic?'':' in one paragraph about anything you like'}. A word turns green once it is in.</p>
+<div class="pchips" id="pchips">${pChips(t)}</div>
+<textarea id="ptext" rows="9" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="sentences" placeholder="Write your paragraph here…"${r?' readonly':''}>${esc(t)}</textarea>
+<p class="pcount" id="pcount">${pl(pWords(t),'word')} · ${pUsed(t).length} of ${g.ns.length} used</p>
+${r?pResult():''}
+<div class="actions">${!r?`<button class="go wide" data-act="pcheck"${t.trim()?'':' disabled'}>Check</button><p class="keys">Key: Ctrl+Enter${aiOn()?` · checked by ${esc(AINAME[AI.prov])}`:' · no AI set up: grammar check only'}</p>`:
+`<div class="endbtns"><button class="ghost" data-act="pedit">Change it</button><button class="go" data-act="psave">Save it</button></div>`}</div>`}
+const ns=rangeNums('para').filter(has),on=new Set(g.ns),L=(S.para||[]).slice().reverse();
+return `<a class="backlink" href="#/write">← Sentences</a><h1 class="title">Paragraph <small>(অনুচ্ছেদ)</small></h1>
+<p class="lead">Tick some words of a day (3 to 8 is good), then write one paragraph that uses them all. The app checks that every word is there and the grammar; an AI scores it, says whether each word is used rightly, and corrects it.</p>
+${rangePicker('para')}
+<div class="qopts"><div class="plabel">Words <small>(${on.size} ticked)</small></div>
+<div class="days"><button class="ghost sm" data-act="pall">Tick all</button><button class="ghost sm" data-act="pnone">Clear</button><button class="ghost sm" data-act="prand">5 at random</button></div>
+<div class="pwords">${ns.map(n=>`<label class="pw${on.has(n)?' on':''}"><input type="checkbox" data-act="ptick" data-n="${n}"${on.has(n)?' checked':''}><b>${esc(VWL[n-1])}</b><small>${esc(D(n).bn)}</small></label>`).join('')||'<p class="empty">No words written for this part yet.</p>'}</div>
+${g.ns.some(n=>!ns.includes(n))?`<p class="aimsg">Also ticked from other days: ${g.ns.filter(n=>!ns.includes(n)).map(n=>esc(VWL[n-1])).join(', ')}</p>`:''}
+<div class="plabel">Topic <small>(optional)</small></div><div class="ptopic"><input id="ptopic" type="text" autocomplete="off" placeholder="Any topic, or none" value="${esc(g.topic)}"><button class="ghost sm" data-act="ptopic">Suggest a topic</button></div></div>
+<div class="startbar"><p>${on.size<2?'Tick at least 2 words':pl(on.size,'word')+' to use'}</p><button class="go" data-act="pgo"${on.size<2?' disabled':''}>Start writing</button></div>
+${L.length?`<section class="wsents"><h2 class="sub">My paragraphs</h2><div class="sents">${L.map(e=>`<div class="se"><p class="seh">${e.sc!=null?`<span class="pscore sm">${e.sc}<small>/10</small></span> `:''}${e.ns.map(n=>`<a href="#/w/${n}">${esc(VWL[n-1])}</a>`).join(', ')} · ${sdate(e.d)}${e.topic?` · ${esc(e.topic)}`:''}</p>
+<p class="mine">${esc(e.t)}</p>${e.fb?`<p class="tip">${esc(e.fb)}</p>`:''}${e.fix?`<p class="better">→ ${esc(e.fix)}</p>`:''}<p class="seb"><button class="ghost sm" data-act="pdel" data-id="${e.id}">Delete</button></p></div>`).join('')}</div></section>`:''}`}
+function pSaveIt(){const g=PG,r=g.res,t=g.text.trim();if(!t)return;const a=r&&r.order.map(p=>r.ans[p]).find(x=>x&&x.a);
+const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),d:today(),ns:g.ns.slice(),t};if(g.topic)e.topic=g.topic;
+if(a){e.sc=a.a.sc;if(a.a.fb)e.fb=a.a.fb;if(a.a.better&&a.a.better.trim()!=t)e.fix=a.a.better;e.by=a.a.by}
+const L=S.para||(S.para=[]);L.push(e);if(L.length>PARA_MAX)L.splice(0,L.length-PARA_MAX);save()}
+const PARA_MAX=100;
+
 // ---------- sign in with Google: the same progress on every device ----------
 // sync.js (Firebase) is loaded only when used. Two progresses are merged, never just overwritten:
 // a word keeps the record with more answers; daily counts keep the larger number; sentences are joined
@@ -556,6 +636,8 @@ o.sentDel=[...new Set([...(b.sentDel||[]),...(a.sentDel||[])])].slice(-400);cons
 [...(b.sent||[]),...(a.sent||[])].forEach(e=>{if(del.has(e.id))return;const p=by[e.id];by[e.id]=p?{...p,...e,got:p.got||e.got?1:undefined}:c(e)});
 const L=Object.values(by).sort((x,y)=>sentDate(x)<sentDate(y)?-1:1),cnt={};
 o.sent=L.reverse().filter(e=>(cnt[e.n]=(cnt[e.n]||0)+1)<=SENT_W).slice(0,SENT_MAX).reverse();
+o.paraDel=[...new Set([...(b.paraDel||[]),...(a.paraDel||[])])].slice(-200);const pdel=new Set(o.paraDel),pby={};
+[...(b.para||[]),...(a.para||[])].forEach(e=>{if(!pdel.has(e.id))pby[e.id]=c(e)});o.para=Object.values(pby).sort((x,y)=>x.id<y.id?-1:1).slice(-100);
 o.theme=a.theme;o.at=Math.max(a.at||0,b.at||0);o.rs=Math.max(ra,rb)||undefined;if(!o.rs)delete o.rs;return o}
 const busy=()=>!!(SES||QZ||ST||SPICK);
 const syncHooks={
@@ -734,6 +816,18 @@ case'sin':SY.err='';if(SY.m)SY.m.signIn();else syncLoad().then(m=>m&&m.signIn())
 case'sout':if(!confirm('Sign out? Your progress stays on this device; it just stops syncing.'))return;SY.mod&&SY.mod.then(m=>m&&m.signOut());try{localStorage.removeItem(SYKEY)}catch(e){}return;
 case'sredo':{const L=(S.sent||[]).filter(toFix);startSent([...new Set(L.map(e=>e.n))]);break}
 case'sai2':aiSent2(A.p);return;
+case'ptick':{const n=+A.n,i=PG.ns.indexOf(n);if(i<0)PG.ns.push(n);else PG.ns.splice(i,1);pgSave();break}
+case'pall':{const ns=rangeNums('para').filter(has);PG.ns=[...new Set([...PG.ns,...ns])];pgSave();break}
+case'pnone':PG.ns=[];pgSave();break;
+case'prand':PG.ns=shuffle(rangeNums('para').filter(has)).slice(0,5);pgSave();break;
+case'ptopic':{const o=PTOPICS.filter(x=>x!=PG.topic);PG.topic=o[Math.floor(Math.random()*o.length)];pgSave();break}
+case'pgo':if(PG.ns.length<2)return;PG.step='write';PG.res=null;pgSave();aiWarm();scrollTo(0,0);break;
+case'pback':PG.step='pick';PG.res=null;pgSave();break;
+case'pcheck':pCheck();return;
+case'pedit':PG.res=null;break;
+case'pai':if(!PG.res)return;if(A.p=='all')PROVS.filter(q=>aiReady(q)&&!PG.res.ans[q]).forEach(pAsk);else pAsk(A.p);return;
+case'psave':pSaveIt();PG={step:'pick',ns:[],topic:'',text:'',res:null};pgSave();toast('Paragraph saved');scrollTo(0,0);break;
+case'pdel':if(!confirm('Delete this paragraph?'))return;S.para=(S.para||[]).filter(e=>e.id!=A.id);(S.paraDel||(S.paraDel=[])).push(A.id);save();break;
 case'sexsave':{const r=ST&&ST.res,x=r&&(r.exs||[])[+A.i];if(!x)return;r.sv=r.sv||[];r.sv=r.sv.includes(x)?r.sv.filter(y=>y!=x):[...r.sv,x];break}
 // Google reads only about 32 words of a search, so the ask stays short and the student's sentence comes last
 case'sgoogle':{const w=VWL[ST.ns[ST.i]-1];find(w,`Is "${w}" used correctly here? Fix the grammar but keep the word "${w}" in the corrected sentence: "${ST.text.trim()}"`);return}
@@ -763,11 +857,12 @@ function applyTheme(){const t=S.theme=='system'?(matchMedia('(prefers-color-sche
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;if(b.tagName=='INPUT'){act(b);return}e.preventDefault();act(b)});
 document.addEventListener('change',e=>{if(e.target.id=='aimodel'){AI.model=e.target.value;saveAI();AIM.msg='Model changed. Test it?';render()}});
-document.addEventListener('input',e=>{if(e.target.id=='stext'&&ST){const had=!!ST.text.trim();ST.text=e.target.value;if(had!=!!ST.text.trim()){const b=$('[data-act=scheck]');if(b)b.disabled=!ST.text.trim()}return}if(e.target.id=='q'){IX.q=e.target.value;$('#list').innerHTML=listHtml()}});
+document.addEventListener('input',e=>{if(e.target.id=='stext'&&ST){const had=!!ST.text.trim();ST.text=e.target.value;if(had!=!!ST.text.trim()){const b=$('[data-act=scheck]');if(b)b.disabled=!ST.text.trim()}return}if(e.target.id=='ptext'){PG.text=e.target.value;pgSave();const c=$('#pchips');if(c)c.innerHTML=pChips(PG.text);const k=$('#pcount');if(k)k.textContent=`${pl(pWords(PG.text),'word')} · ${pUsed(PG.text).length} of ${PG.ns.length} used`;const b=$('[data-act=pcheck]');if(b)b.disabled=!PG.text.trim();return}
+if(e.target.id=='ptopic'){PG.topic=e.target.value;pgSave();return}if(e.target.id=='q'){IX.q=e.target.value;$('#list').innerHTML=listHtml()}});
 const click0=s=>{const b=$(s);if(b&&!b.disabled)b.click()};
 document.addEventListener('keydown',e=>{
-if(e.target.tagName=='TEXTAREA'){if(e.key=='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();click0('[data-act=scheck]')}else if(e.key=='Escape')e.target.blur();return}
-if(e.target.tagName=='INPUT'){if(e.key=='Enter'&&e.target.id=='aikey'){e.preventDefault();click0('[data-act=aimodels]');return}if(e.key=='Enter'&&/^(learn|quiz|write)[az]$/.test(e.target.id)){readNums(e.target.id.slice(0,-1));render()}return}
+if(e.target.tagName=='TEXTAREA'){if(e.key=='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();click0('[data-act=scheck],[data-act=pcheck]')}else if(e.key=='Escape')e.target.blur();return}
+if(e.target.tagName=='INPUT'){if(e.key=='Enter'&&e.target.id=='aikey'){e.preventDefault();click0('[data-act=aimodels]');return}if(e.key=='Enter'&&/^(learn|quiz|write|para)[az]$/.test(e.target.id)){readNums(e.target.id.slice(0,-1));render()}return}
 if(e.ctrlKey||e.metaKey||e.altKey)return;
 const click=s=>{const b=$(s);if(b){e.preventDefault();b.click();return true}return false};
 const k=e.key.replace(/[০-৯]/g,c=>BN.indexOf(c));
