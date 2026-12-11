@@ -133,14 +133,15 @@ const NAV=[['today','Today','<path d="M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3l1.
 ['learn','Learn','<path d="M4 5h11a3 3 0 0 1 3 3v12H7a3 3 0 0 1-3-3z"/><path d="M8 9h6M8 13h4"/>'],
 ['quiz','Quiz','<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/>'],
 ['write','Sentences','<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4M12 20h8"/>'],
+['para','Paragraph','<path d="M4 6h16M4 10h16M4 14h16M4 18h10"/>'],
 ['diff','Close words','<path d="M7 4v16M17 4v16M7 8h10M7 16h10"/>'],
 ['words','Word list','<path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3"/>'],
 ['settings','Settings','<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>']];
 // one-word labels for the phone's bottom bar (7 items in about 360 px)
-const NSHORT={write:'Write',diff:'Close',words:'Words',settings:'Settings'};
+const NSHORT={para:'Para',write:'Write',diff:'Close',words:'Words',settings:'Settings'};
 function route(){const h=location.hash.replace(/^#\/?/,'').split('/');return{v:h[0]||'today',p:h[1]||''}}
 function render(){applyTheme();const R=route(),focus=!!(SES||QZ||ST||SPICK);document.body.classList.toggle('focus',focus);
-const cur=R.v=='w'?'words':R.v=='sent'||R.v=='para'?'write':R.v=='progress'?'today':R.v;
+const cur=R.v=='w'?'words':R.v=='sent'?'write':R.v=='progress'?'today':R.v;
 $('#nav').innerHTML=`<a class="brand" href="#/" aria-label="Vocab 500: Today"><img src="icon.svg" alt=""><span>Vocab<b>500</b></span></a>`+NAV.map(([k,l,ic])=>`<a href="#/${k=='today'?'':k}" class="ni${cur==k?' on':''}"${cur==k?' aria-current="page"':''} aria-label="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span class="nl">${l}</span><span class="ns" aria-hidden="true">${NSHORT[k]||l}</span></a>`).join('');
 let h;if(wantWelcome()){document.body.classList.add('focus');h=vWelcome()}else if(SES)h=vSession();else if(QZ)h=vQuizRun();else if(ST)h=vSentRun();else if(SPICK)h=vSentPick();else h=({today:vToday,learn:vLearn,quiz:vQuiz,write:vWrite,para:vPara,diff:vDiff,words:vWords,w:vWord,sent:vSents,progress:vProgress,settings:vSettings}[R.v]||vToday)(R.p);
 $('#main').innerHTML=h}
@@ -595,7 +596,7 @@ ${r?pResult():''}
 <div class="actions">${!r?`<button class="go wide" data-act="pcheck"${t.trim()?'':' disabled'}>Check</button><p class="keys">Key: Ctrl+Enter${aiOn()?` · checked by ${esc(AINAME[AI.prov])}`:' · no AI set up: grammar check only'}</p>`:
 `<div class="endbtns"><button class="ghost" data-act="pedit">Change it</button><button class="go" data-act="psave">Save it</button></div>`}</div>`}
 const ns=rangeNums('para').filter(has),on=new Set(g.ns),L=(S.para||[]).slice().reverse();
-return `<a class="backlink" href="#/write">← Sentences</a><h1 class="title">Paragraph <small>(অনুচ্ছেদ)</small></h1>
+return `<h1 class="title">Paragraph <small>(অনুচ্ছেদ)</small></h1>
 <p class="lead">Tick some words of a day (3 to 8 is good), then write one paragraph that uses them all. The app checks that every word is there and the grammar; an AI scores it, says whether each word is used rightly, and corrects it.</p>
 ${rangePicker('para')}
 <div class="qopts"><div class="plabel">Words <small>(${on.size} ticked)</small></div>

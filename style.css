@@ -324,3 +324,4 @@ a.chip{text-decoration:none}.chip small{opacity:.7;margin-left:2px}
 .pwl{margin:8px 0;padding-left:0;list-style:none;font-size:15px}.pwl li{margin:4px 0}.pwl li.y b{color:var(--good)}.pwl li.n b{color:var(--again)}
 .pbetter mark{background:var(--hl,rgba(240,196,48,.35));color:inherit;border-radius:3px;padding:0 1px}
 @media (max-width:760px){.pwords{grid-template-columns:1fr}}
+@media (max-width:400px){.ni{font-size:10px;padding-left:1px;padding-right:1px}}
