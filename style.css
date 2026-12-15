@@ -327,3 +327,4 @@ a.chip{text-decoration:none}.chip small{opacity:.7;margin-left:2px}
 @media (max-width:400px){.ni{font-size:10px;padding-left:1px;padding-right:1px}}
 .pchoose{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:14px 0 0}.pchoose .plabel{margin:0 4px 0 0}
 .chip.off{border-style:dashed;color:var(--mute)}.chip.off small{font-size:11px}
+.pchoose .pg{margin-left:auto}
