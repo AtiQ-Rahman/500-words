@@ -585,6 +585,8 @@ ${errs}${wp?waitBox(wp,'p'):''}<div class="aibar">${pBtns(r)}</div></div>
 <div class="why ${!miss.length&&Array.isArray(g2)&&!g2.length?'ok':miss.length?'bad':''}"><p class="verdict"${miss.length?'':' style="color:var(--good)"'}>${miss.length?`✗ Not used: ${miss.map(n=>esc(VWL[n-1])).join(', ')}`:`✓ All ${g.ns.length} words are used`}</p>
 ${g2=='wait'?'<p class="tip">Checking grammar…</p>':g2=='off'?'<p class="tip">Grammar check needs the internet (or its free limit is reached; wait a minute).</p>':!g2.length?'<p class="verdict" style="color:var(--good)">✓ No grammar or spelling mistakes found</p>':
 `<p class="verdict">${pl(g2.length,'grammar point')}</p><p class="mine">${hlText(t,g2)}</p><ul class="gl">${g2.map(m=>`<li>${esc(m.msg)}${m.fix.length?` → <b>${m.fix.map(esc).join(' / ')}</b>`:''}</li>`).join('')}</ul>`}</div>`}
+// which AI checks the paragraph: any that is set up (the same choice as for sentences); the others lead to their setup
+const pChooser=()=>`<div class="pchoose"><span class="plabel">Checked by</span>${PROVS.map(q=>aiReady(q)?`<button class="chip${AI.prov==q?' on':''}" data-act="pprov" data-v="${q}">${esc(AINAME[q])}</button>`:`<button class="chip off" data-act="pset" data-v="${q}" title="Not set up yet: tap to set it up">${esc(AINAME[q])} <small>set up</small></button>`).join('')}<button class="chip${!AI.prov?' on':''}" data-act="pprov" data-v="">No AI</button></div>`;
 function vPara(){const g=PG;
 if(g.step=='write'){const t=g.text,r=g.res;
 return `<a class="backlink" href="#/para" data-act="pback">← Words</a><h1 class="title">Write a paragraph</h1>
@@ -593,7 +595,7 @@ ${g.topic?`<p class="lead">Topic: <b>${esc(g.topic)}</b></p>`:''}<p class="lead"
 <textarea id="ptext" rows="9" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="sentences" placeholder="Write your paragraph here…"${r?' readonly':''}>${esc(t)}</textarea>
 <p class="pcount" id="pcount">${pl(pWords(t),'word')} · ${pUsed(t).length} of ${g.ns.length} used</p>
 ${r?pResult():''}
-<div class="actions">${!r?`<button class="go wide" data-act="pcheck"${t.trim()?'':' disabled'}>Check</button><p class="keys">Key: Ctrl+Enter${aiOn()?` · checked by ${esc(AINAME[AI.prov])}`:' · no AI set up: grammar check only'}</p>`:
+${r?'':pChooser()}<div class="actions">${!r?`<button class="go wide" data-act="pcheck"${t.trim()?'':' disabled'}>Check</button><p class="keys">Key: Ctrl+Enter${aiOn()?` · checked by ${esc(AINAME[AI.prov])}`:' · no AI: words and grammar only'}</p>`:
 `<div class="endbtns"><button class="ghost" data-act="pedit">Change it</button><button class="go" data-act="psave">Save it</button></div>`}</div>`}
 const ns=rangeNums('para').filter(has),on=new Set(g.ns),L=(S.para||[]).slice().reverse();
 return `<h1 class="title">Paragraph <small>(অনুচ্ছেদ)</small></h1>
@@ -825,6 +827,8 @@ case'ptopic':{const o=PTOPICS.filter(x=>x!=PG.topic);PG.topic=o[Math.floor(Math.
 case'pgo':if(PG.ns.length<2)return;PG.step='write';PG.res=null;pgSave();aiWarm();scrollTo(0,0);break;
 case'pback':PG.step='pick';PG.res=null;pgSave();break;
 case'pcheck':pCheck();return;
+case'pprov':AI.prov=A.v;saveAI();if(AI.prov=='local')aiWarm();break;
+case'pset':AI.prov=A.v;saveAI();AIM.list=null;AIM.msg='';location.hash='#/settings';return;
 case'pedit':PG.res=null;break;
 case'pai':if(!PG.res)return;if(A.p=='all')PROVS.filter(q=>aiReady(q)&&!PG.res.ans[q]).forEach(pAsk);else pAsk(A.p);return;
 case'psave':pSaveIt();PG={step:'pick',ns:[],topic:'',text:'',res:null};pgSave();toast('Paragraph saved');scrollTo(0,0);break;
