@@ -180,7 +180,7 @@ def main():
         p.js("AI.prov='local';saveAI();render()")
         p.js("window.GQ='';find=(w,q)=>{GQ=q};document.querySelector('.pchoose [data-act=pgoogle]').click()")
         q = p.js("GQ")
-        check('Ask Google sends the paragraph and its words', 'abate' in q and 'storm abated' in q, q[:80])
+        check('Google Search sends the paragraph and its words', 'abate' in q and 'storm abated' in q, q[:80])
         p.js("PG.res={grammar:[],ans:{local:{st:'…'}},order:['local']};render()")
         check('paragraph waiting box', p.js("(document.querySelector('#aiwait .wt')||{}).innerText||''").endswith('paragraph'))
         p.js("PG.res.ans.local={a:{sc:7,words:[{n:2,used:true,ok:true,note:'Right.'},{n:3,used:false,ok:false,note:''}],fb:'Good.',better:'The storm abated at night, and the king had to abdicate.',lost:[],flows:true,gok:true,by:'local',via:''}};render()")

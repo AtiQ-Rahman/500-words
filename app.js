@@ -479,7 +479,7 @@ ${g=='wait'?'<p class="tip">Checking grammar…</p>':g=='off'?'<p class="tip">Gr
 <div class="model"><p class="qk">Examples from the book: does your sentence use it like these?</p><p><b>${esc(w)}</b>: ${esc(d.bn)}</p><p class="ex">${mark(d.ex,w)}</p><p class="tip">${esc(d.exb)}</p>
 ${bookEx(n).map(x=>`<p class="ex more">${mark(x,w)}</p>`).join('')}</div>`;
 const aiNow=`${r.ai&&r.ai!='…'?`<p class="ai">${msgH(r.ai)}</p>${r.ai!='…'&&!r.aj?aiQ(AI.prov):''}`:''}${(r.ops||[]).filter(o=>o.err).map(o=>`<p class="ai">${msgH(o.err)}</p>`).join('')}${r.ai=='…'?waitBox(r.busy):(r.ops||[]).some(o=>o.st)?waitBox((r.ops.find(o=>o.st)||{}).p):''}
-<div class="aibar">${aiBtns(r)}<button class="ghost sm" data-act="sgoogle">Ask Google</button></div>`;
+<div class="aibar">${aiBtns(r)}<button class="ghost sm" data-act="sgoogle">Google Search</button></div>`;
 if(r.aj){const all=[r.aj,...(r.ops||[]).filter(o=>o.a).map(o=>o.a)],a=r.aj,two=all.length>1;
 const box=(a,lab)=>`<div class="why aiv ${a.v=='correct'?'ok':'bad'}"><p class="verdict"${a.v=='minor'?' style="color:var(--hard)"':''}>${lab}: ${a.v=='correct'?'✓ Correct and natural':a.v=='minor'?'Almost: small problems':'✗ Not correct'}</p>
 ${a.flags.length?`<p class="flags">${a.flags.map(([l,ok])=>`<span class="${ok?'y':'n'}">${ok?'✓':'✗'} ${l}</span>`).join('')}</p>`:''}<p class="tip">${esc(a.fb)}</p>${a.via?`<p class="aiq">${esc(mOf(a.by))} was busy, so OpenRouter answered with ${esc(a.via)} (also free).</p>`:''}</div>`;
@@ -567,9 +567,9 @@ catch(e){r.ans[p]={err:aiErrOf(p,e)}}if(PG===g&&g.res===r)render()}
 async function pCheck(){const g=PG,t=g.text.trim();if(!t)return;g.res={grammar:'wait',ans:{},order:[]};render();if(aiOn())pAsk(AI.prov);
 try{const r=await fetch('https://api.languagetool.org/v2/check',{method:'POST',body:new URLSearchParams({text:t,language:'en-GB'})});if(!r.ok)throw 0;const j=await r.json();
 if(PG!==g||!g.res)return;g.res.grammar=j.matches.map(m=>({o:m.offset,l:m.length,msg:m.message,fix:m.replacements.slice(0,3).map(x=>x.value)}))}catch(e){if(PG!==g||!g.res)return;g.res.grammar='off'}render()}
-const pBtns=r=>{const ready=PROVS.filter(aiReady);if(!ready.length)return `<a class="ghost sm" href="#/settings">Set up AI check</a><button class="ghost sm" data-act="pgoogle">Ask Google</button>`;const left=ready.filter(q=>!r.ans[q]);
+const pBtns=r=>{const ready=PROVS.filter(aiReady);if(!ready.length)return `<a class="ghost sm" href="#/settings">Set up AI check</a><button class="ghost sm" data-act="pgoogle">Google Search</button>`;const left=ready.filter(q=>!r.ans[q]);
 return ready.map(q=>{const x=r.ans[q]||{},b=!!x.st,d=!!x.a;return `<button class="ghost sm${d?' asked':''}" data-act="pai" data-p="${q}"${b?' disabled':''}>${b?`${esc(AINAME[q])} is checking…`:d?`Ask ${esc(AINAME[q])} again`:`Ask ${esc(AINAME[q])}`}</button>`}).join('')
-+(left.length>1?`<button class="ghost sm" data-act="pai" data-p="all">Ask all ${left.length}</button>`:'')+`<button class="ghost sm" data-act="pgoogle">Ask Google</button>`};
++(left.length>1?`<button class="ghost sm" data-act="pai" data-p="all">Ask all ${left.length}</button>`:'')+`<button class="ghost sm" data-act="pgoogle">Google Search</button>`};
 function pResult(){const g=PG,r=g.res,t=g.text.trim(),hw=g.ns.map(n=>VWL[n-1]);if(!r)return'';
 const markAll=s=>{let h=esc(s);g.ns.forEach(n=>{const st=stemOf(VWL[n-1]);h=h.replace(new RegExp(`\\b(${st.replace(/[-]/g,'\\-')}[a-z-]*)`,'gi'),'<mark>$1</mark>')});return h};
 const done=r.order.map(p=>r.ans[p]).filter(x=>x&&x.a).map(x=>x.a),two=done.length>1;
@@ -586,7 +586,7 @@ ${errs}${wp?waitBox(wp,'p'):''}<div class="aibar">${pBtns(r)}</div></div>
 ${g2=='wait'?'<p class="tip">Checking grammar…</p>':g2=='off'?'<p class="tip">Grammar check needs the internet (or its free limit is reached; wait a minute).</p>':!g2.length?'<p class="verdict" style="color:var(--good)">✓ No grammar or spelling mistakes found</p>':
 `<p class="verdict">${pl(g2.length,'grammar point')}</p><p class="mine">${hlText(t,g2)}</p><ul class="gl">${g2.map(m=>`<li>${esc(m.msg)}${m.fix.length?` → <b>${m.fix.map(esc).join(' / ')}</b>`:''}</li>`).join('')}</ul>`}</div>`}
 // which AI checks the paragraph: any that is set up (the same choice as for sentences); the others lead to their setup
-const pChooser=()=>`<div class="pchoose"><span class="plabel">Checked by</span>${PROVS.map(q=>aiReady(q)?`<button class="chip${AI.prov==q?' on':''}" data-act="pprov" data-v="${q}">${esc(AINAME[q])}</button>`:`<button class="chip off" data-act="pset" data-v="${q}" title="Not set up yet: tap to set it up">${esc(AINAME[q])} <small>set up</small></button>`).join('')}<button class="chip${!AI.prov?' on':''}" data-act="pprov" data-v="">No AI</button><button class="ghost sm pg" data-act="pgoogle"${PG.text.trim()?'':' disabled'}>Ask Google</button></div>`;
+const pChooser=()=>`<div class="pchoose"><span class="plabel">Checked by</span>${PROVS.map(q=>aiReady(q)?`<button class="chip${AI.prov==q?' on':''}" data-act="pprov" data-v="${q}">${esc(AINAME[q])}</button>`:`<button class="chip off" data-act="pset" data-v="${q}" title="Not set up yet: tap to set it up">${esc(AINAME[q])} <small>set up</small></button>`).join('')}<button class="chip${!AI.prov?' on':''}" data-act="pprov" data-v="">No AI</button><button class="ghost sm pg" data-act="pgoogle"${PG.text.trim()?'':' disabled'}>Google Search</button></div>`;
 function vPara(){const g=PG;
 if(g.step=='write'){const t=g.text,r=g.res;
 return `<a class="backlink" href="#/para" data-act="pback">← Words</a><h1 class="title">Write a paragraph</h1>
